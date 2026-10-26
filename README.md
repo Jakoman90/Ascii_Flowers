@@ -27,9 +27,9 @@ Il comando genera e salva automaticamente `fiore_3d_ascii.png`. La Fase 1
 crea un pixel buffer Pillow nero da 800x800, disegna quattro petali pieni con
 contorni polari irregolari, gradienti radiali rosso/arancio neon, un gambo
 curvo verde brillante e un centro con dettagli gialli e arancioni. La Fase 2
-ridimensiona quel buffer sulla griglia ASCII da 140 colonne e 78 righe, quindi
-dipinge ogni carattere con `ImageDraw.text` su una tela nera da 1400x1404
-pixel.
+ridimensiona quel buffer sulla griglia ASCII da 220 colonne e 155 righe, quindi
+dipinge ogni carattere con `ImageDraw.text` su una tela nera da 1980x2015
+pixel, usando celle compatte da 9x13 pixel per un effetto scanline fitto.
 
 Il rumore sinusoidale deforma radialmente i bordi dei petali; il gradiente
 mantiene il centro cremisi e porta i bordi verso rosa e bianco brillante. La

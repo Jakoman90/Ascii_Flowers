@@ -67,7 +67,7 @@ def _petal_layer(
 
     dark_rgb = tuple(
         round(channel * 255)
-        for channel in colorsys.hsv_to_rgb(hue, 0.92, 0.70)
+        for channel in colorsys.hsv_to_rgb(hue, 0.88, 0.72)
     )
     gradient = Image.new("RGB", canvas.size, dark_rgb)
     pixels = gradient.load()
@@ -81,11 +81,18 @@ def _petal_layer(
             )
             light = max(0.0, min(1.0, 1.0 - distance))
             # Keep shadows saturated while transitioning smoothly to warm highlights.
-            value = 0.70 + 0.30 * light
-            saturation = max(0.10, 1.0 - light * 0.82)
+            value = 0.62 + 0.28 * light
+            saturation = max(0.22, 0.94 - light * 0.68)
             rgb = colorsys.hsv_to_rgb(hue, saturation, min(1.0, value))
-            # A smooth curve avoids visible color or brightness bands.
-            highlight = max(0.0, min(1.0, (light - 0.48) / 0.52)) ** 1.35
+            # The final few pixels of the petal carry a hot neon edge.
+            edge = max(0.0, min(1.0, (distance - 0.82) / 0.18)) ** 0.7
+            edge_rgb = colorsys.hsv_to_rgb((hue + 0.025) % 1.0, 0.72, 1.0)
+            rgb = tuple(
+                channel * (1.0 - edge) + edge_channel * edge
+                for channel, edge_channel in zip(rgb, edge_rgb)
+            )
+            # A smooth curve carries saturated crimson into bright highlights.
+            highlight = max(0.0, min(1.0, (light - 0.48) / 0.52)) ** 1.5
             pixels[x, y] = tuple(
                 round((channel * (1.0 - highlight) + highlight) * 255)
                 for channel in rgb
@@ -194,7 +201,7 @@ def render_pixel_buffer(rng: random.Random | None = None) -> Image.Image:
     canvas = Image.new("RGB", (RENDER_SIZE, RENDER_SIZE), (0, 0, 0))
     center = (rng.uniform(480.0, 520.0), rng.uniform(400.0, 450.0))
     # Red, orange, gold, plus occasional magenta variations.
-    hue_ranges = ((0.0, 0.16), (0.88, 0.98))
+    hue_ranges = ((0.0, 0.07), (0.97, 1.0))
     hue_min, hue_max = hue_ranges[rng.randrange(len(hue_ranges))]
     hue = rng.uniform(hue_min, hue_max)
 
