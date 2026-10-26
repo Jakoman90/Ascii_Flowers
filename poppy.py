@@ -11,11 +11,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from ascii_renderer import pixel_buffer_to_ascii
 
-RENDER_SIZE = 800
+RENDER_SIZE = 1000
 OUTPUT_PATH = Path("fiore_3d_ascii.png")
 PETAL_COUNT = 4
-FLOWER_CENTER: Point = (400.0, 285.0)
-STEM_BASE_Y = 438.0
 RGB = tuple[int, int, int]
 Point = tuple[float, float]
 
@@ -67,43 +65,103 @@ def _petal_layer(
     ImageDraw.Draw(mask).polygon(polygon, fill=255)
     mask = mask.filter(ImageFilter.GaussianBlur(1.2))
 
-    gradient = Image.new("RGB", canvas.size, (0, 0, 0))
+    dark_rgb = tuple(
+        round(channel * 255)
+        for channel in colorsys.hsv_to_rgb(hue, 0.92, 0.70)
+    )
+    gradient = Image.new("RGB", canvas.size, dark_rgb)
     pixels = gradient.load()
     center_x, center_y = center
-    for y in range(max(0, round(center_y - width)), min(RENDER_SIZE, round(center_y + width))):
-        for x in range(max(0, round(center_x - length)), min(RENDER_SIZE, round(center_x + length))):
+    extent = math.ceil(math.hypot(length, width))
+    for y in range(max(0, round(center_y - extent)), min(RENDER_SIZE, round(center_y + extent + 1))):
+        for x in range(max(0, round(center_x - extent)), min(RENDER_SIZE, round(center_x + extent + 1))):
             distance = math.sqrt(
                 ((x - center_x) / max(length, 1.0)) ** 2
                 + ((y - center_y) / max(width, 1.0)) ** 2
             )
             light = max(0.0, min(1.0, 1.0 - distance))
-            value = 0.48 + 0.52 * light
-            if distance < 0.24:
-                value *= 0.84
+            # Keep shadows saturated while transitioning smoothly to warm highlights.
+            value = 0.70 + 0.30 * light
+            saturation = max(0.10, 1.0 - light * 0.82)
+            rgb = colorsys.hsv_to_rgb(hue, saturation, min(1.0, value))
+            # A smooth curve avoids visible color or brightness bands.
+            highlight = max(0.0, min(1.0, (light - 0.48) / 0.52)) ** 1.35
             pixels[x, y] = tuple(
-                round(channel * 255)
-                for channel in colorsys.hsv_to_rgb(hue, 1.0, value)
+                round((channel * (1.0 - highlight) + highlight) * 255)
+                for channel in rgb
             )
     canvas.paste(gradient, (0, 0), mask)
 
 
-def _draw_stem(canvas: Image.Image) -> None:
-    """Draw a curved, thick stem with a bright green side highlight."""
+def _bezier_point(
+    t: float,
+    start: Point,
+    control_1: Point,
+    control_2: Point,
+    end: Point,
+) -> Point:
+    """Return one point on a cubic Bezier curve."""
+    inverse = 1.0 - t
+    return (
+        inverse**3 * start[0]
+        + 3.0 * inverse**2 * t * control_1[0]
+        + 3.0 * inverse * t**2 * control_2[0]
+        + t**3 * end[0],
+        inverse**3 * start[1]
+        + 3.0 * inverse**2 * t * control_1[1]
+        + 3.0 * inverse * t**2 * control_2[1]
+        + t**3 * end[1],
+    )
+
+
+def _draw_stem(
+    canvas: Image.Image,
+    corolla_center: Point,
+    rng: random.Random,
+) -> None:
+    """Draw a stochastic Bezier stem connected to the lower corolla."""
     draw = ImageDraw.Draw(canvas)
+    center_x, center_y = corolla_center
+    stem_base_y = rng.uniform(900.0, 960.0)
+    start = (center_x, center_y + 105.0)
+    end = (rng.uniform(330.0, 470.0), stem_base_y)
+    control_1 = (
+        center_x + rng.uniform(-115.0, 115.0),
+        center_y + rng.uniform(145.0, 235.0),
+    )
+    control_2 = (
+        end[0] + rng.uniform(-125.0, 125.0),
+        stem_base_y - rng.uniform(160.0, 280.0),
+    )
+    base_green = rng.choice(
+        ((38, 190, 62), (72, 165, 48), (48, 220, 82), (105, 185, 55))
+    )
     points: list[Point] = []
-    for index in range(31):
-        t = index / 30.0
-        x = 400.0 + 14.0 * math.sin(t * math.pi * 0.85)
-        y = 770.0 - (770.0 - STEM_BASE_Y) * t
-        points.append((x, y))
+    for index in range(49):
+        t = index / 48.0
+        point = _bezier_point(t, start, control_1, control_2, end)
+        points.append((max(24.0, min(776.0, point[0])), point[1]))
     for index in range(len(points) - 1):
-        width = round(34.0 - 8.0 * index / len(points))
-        draw.line((*points[index], *points[index + 1]), fill=(20, 165, 48), width=width)
-        highlight = max(2, width // 5)
+        width = round(34.0 - 10.0 * index / len(points))
         draw.line(
-            (points[index][0] - width // 4, points[index][1],
-             points[index + 1][0] - width // 4, points[index + 1][1]),
-            fill=(75, 245, 82),
+            (*points[index], *points[index + 1]),
+            fill=base_green,
+            width=width,
+        )
+        highlight = max(2, width // 5)
+        dx = points[index + 1][0] - points[index][0]
+        dy = points[index + 1][1] - points[index][1]
+        segment_length = math.hypot(dx, dy) or 1.0
+        normal_x, normal_y = -dy / segment_length, dx / segment_length
+        offset = width * 0.22
+        draw.line(
+            (
+                points[index][0] + normal_x * offset,
+                points[index][1] + normal_y * offset,
+                points[index + 1][0] + normal_x * offset,
+                points[index + 1][1] + normal_y * offset,
+            ),
+            fill=tuple(min(255, channel + 55) for channel in base_green),
             width=highlight,
         )
 
@@ -115,9 +173,9 @@ def _draw_center(canvas: Image.Image, center: Point, hue: float) -> None:
     for radius in range(105, 18, -3):
         amount = 1.0 - radius / 105.0
         color = (
-            round(80 + 150 * amount),
-            round(18 + 85 * amount),
-            round(8 + 12 * amount),
+            round(115 + 125 * amount),
+            round(28 + 105 * amount),
+            round(12 + 30 * amount),
         )
         draw.ellipse((cx - radius, cy - radius * 0.62, cx + radius, cy + radius * 0.62), fill=color)
     for index in range(48):
@@ -131,14 +189,19 @@ def _draw_center(canvas: Image.Image, center: Point, hue: float) -> None:
 
 
 def render_pixel_buffer(rng: random.Random | None = None) -> Image.Image:
-    """Generate the clean neon RGB pixel buffer for Phase 2."""
+    """Generate the clean neon RGB pixel buffer for Phase 1."""
     rng = rng or random.Random()
     canvas = Image.new("RGB", (RENDER_SIZE, RENDER_SIZE), (0, 0, 0))
-    center = FLOWER_CENTER
-    hue = rng.uniform(0.0, 0.16)
+    center = (rng.uniform(480.0, 520.0), rng.uniform(400.0, 450.0))
+    # Red, orange, gold, plus occasional magenta variations.
+    hue_ranges = ((0.0, 0.16), (0.88, 0.98))
+    hue_min, hue_max = hue_ranges[rng.randrange(len(hue_ranges))]
+    hue = rng.uniform(hue_min, hue_max)
 
+    corolla_rotation = rng.uniform(-math.radians(22.0), math.radians(22.0))
+    _draw_stem(canvas, center, rng)
     for index in range(PETAL_COUNT):
-        angle = index * math.tau / PETAL_COUNT + rng.uniform(-0.18, 0.18)
+        angle = index * math.tau / PETAL_COUNT + corolla_rotation
         petal_center = (
             center[0] + math.cos(angle) * 58.0,
             center[1] + math.sin(angle) * 38.0,
@@ -152,7 +215,6 @@ def render_pixel_buffer(rng: random.Random | None = None) -> Image.Image:
             hue,
             rng.uniform(0.0, math.tau),
         )
-    _draw_stem(canvas)
     _draw_center(canvas, center, hue)
     return canvas
 

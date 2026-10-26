@@ -36,9 +36,10 @@ def pixel_luminance(color: tuple[int, int, int]) -> float:
 
 def brightness_character(luminance: float) -> str:
     """Map dark pixels to dense glyphs and bright pixels to light glyphs."""
-    # The scale is deliberately ordered from ink-heavy to nearly empty.
-    scale = "@#*+=-., "
-    return scale[round(max(0.0, min(1.0, luminance)) * (len(scale) - 1))]
+    scale = "@#*+=-.,"
+    normalized = max(0.0, min(1.0, luminance))
+    index = round(normalized * (len(scale) - 1))
+    return scale[index]
 
 
 def pixel_buffer_to_ascii(pixel_buffer: Image.Image) -> Image.Image:
@@ -54,7 +55,11 @@ def pixel_buffer_to_ascii(pixel_buffer: Image.Image) -> Image.Image:
     for row in range(ASCII_ROWS):
         for column in range(ASCII_COLUMNS):
             color = source.getpixel((column, row))
-            character = brightness_character(pixel_luminance(color))
+            character = (
+                " "
+                if color == (0, 0, 0)
+                else brightness_character(pixel_luminance(color))
+            )
             draw.text(
                 (column * CELL_WIDTH, row * CELL_HEIGHT - top),
                 character,
