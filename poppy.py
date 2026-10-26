@@ -7,13 +7,13 @@ import math
 import random
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from ascii_renderer import pixel_buffer_to_ascii
 
 RENDER_SIZE = 1000
 OUTPUT_PATH = Path("fiore_3d_ascii.png")
-PETAL_COUNT = 4
+PETAL_COUNT = 6
 RGB = tuple[int, int, int]
 Point = tuple[float, float]
 
@@ -26,14 +26,14 @@ def _rotate(point: Point, angle: float) -> Point:
     )
 
 
-def _petal_polygon(
+def _single_petal_polygon(
     center: Point,
     angle: float,
     length: float,
     width: float,
     noise_offset: float,
 ) -> list[tuple[int, int]]:
-    """Create an irregular, full petal outline from a polar curve."""
+    """Create one irregular, full petal outline from a polar curve."""
     points: list[tuple[int, int]] = []
     for index in range(72):
         theta = math.tau * index / 72.0
@@ -58,12 +58,22 @@ def _petal_layer(
     width: float,
     hue: float,
     noise_offset: float,
+    depth: float,
 ) -> None:
     """Fill one petal with an inner crimson-to-outer-neon radial gradient."""
     mask = Image.new("L", canvas.size, 0)
-    polygon = _petal_polygon(center, angle, length, width, noise_offset)
+    polygon = _single_petal_polygon(center, angle, length, width, noise_offset)
     ImageDraw.Draw(mask).polygon(polygon, fill=255)
+    shadow = Image.new("L", canvas.size, 0)
+    shadow.paste(mask, (6, 10))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(5.0))
+    shadow = shadow.point(lambda value: round(value * 0.34))
+    canvas.paste((22, 2, 8), (0, 0), shadow)
     mask = mask.filter(ImageFilter.GaussianBlur(1.2))
+    outline = ImageChops.subtract(
+        mask.filter(ImageFilter.MaxFilter(9)),
+        mask.filter(ImageFilter.MinFilter(9)),
+    )
 
     dark_rgb = tuple(
         round(channel * 255)
@@ -81,12 +91,16 @@ def _petal_layer(
             )
             light = max(0.0, min(1.0, 1.0 - distance))
             # Keep shadows saturated while transitioning smoothly to warm highlights.
-            value = 0.62 + 0.28 * light
+            value = (0.62 + 0.28 * light) * depth
             saturation = max(0.22, 0.94 - light * 0.68)
             rgb = colorsys.hsv_to_rgb(hue, saturation, min(1.0, value))
             # The final few pixels of the petal carry a hot neon edge.
             edge = max(0.0, min(1.0, (distance - 0.82) / 0.18)) ** 0.7
-            edge_rgb = colorsys.hsv_to_rgb((hue + 0.025) % 1.0, 0.72, 1.0)
+            edge_rgb = colorsys.hsv_to_rgb(
+                (hue + 0.025) % 1.0,
+                0.72,
+                min(1.0, depth + 0.18),
+            )
             rgb = tuple(
                 channel * (1.0 - edge) + edge_channel * edge
                 for channel, edge_channel in zip(rgb, edge_rgb)
@@ -97,7 +111,62 @@ def _petal_layer(
                 round((channel * (1.0 - highlight) + highlight) * 255)
                 for channel in rgb
             )
+    outline_color = colorsys.hsv_to_rgb(hue, 0.92, max(0.18, 0.34 * depth))
+    gradient.paste(
+        tuple(round(channel * 255) for channel in outline_color),
+        (0, 0),
+        outline,
+    )
     canvas.paste(gradient, (0, 0), mask)
+    crease = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    crease_draw = ImageDraw.Draw(crease)
+    crease_color = (
+        round(80 * depth),
+        round(8 * depth),
+        8,
+        150,
+    )
+    base_half_width = width * 0.48
+    crease_points = [
+        _rotate((length * 0.08, -base_half_width), angle),
+        _rotate((length * 0.08, base_half_width), angle),
+    ]
+    crease_draw.line(
+        (
+            center[0] + crease_points[0][0],
+            center[1] + crease_points[0][1],
+            center[0] + crease_points[1][0],
+            center[1] + crease_points[1][1],
+        ),
+        fill=crease_color,
+        width=5,
+    )
+    canvas.paste(crease, (0, 0), crease)
+
+
+def _apply_view_transform(
+    canvas: Image.Image,
+    center: Point,
+    rotation: float,
+    y_scale: float,
+) -> Image.Image:
+    """Apply a subtle random tilt and vertical perspective to the whole flower."""
+    cosine, sine = math.cos(rotation), math.sin(rotation)
+    cx, cy = center
+    return canvas.transform(
+        canvas.size,
+        Image.Transform.AFFINE,
+        (
+            cosine,
+            sine / y_scale,
+            cx - cosine * cx - sine * cy / y_scale,
+            -sine,
+            cosine / y_scale,
+            cy + sine * cx - cosine * cy / y_scale,
+        ),
+        resample=Image.Resampling.BICUBIC,
+        fillcolor=(0, 0, 0),
+    )
 
 
 def _bezier_point(
@@ -205,25 +274,52 @@ def render_pixel_buffer(rng: random.Random | None = None) -> Image.Image:
     hue_min, hue_max = hue_ranges[rng.randrange(len(hue_ranges))]
     hue = rng.uniform(hue_min, hue_max)
 
-    corolla_rotation = rng.uniform(-math.radians(22.0), math.radians(22.0))
+    corolla_rotation = rng.uniform(-math.radians(4.0), math.radians(4.0))
     _draw_stem(canvas, center, rng)
+    petals: list[tuple[Point, float, float, float, float, float]] = []
     for index in range(PETAL_COUNT):
-        angle = index * math.tau / PETAL_COUNT + corolla_rotation
-        petal_center = (
-            center[0] + math.cos(angle) * 58.0,
-            center[1] + math.sin(angle) * 38.0,
+        angle = (
+            index * math.tau / PETAL_COUNT
+            + corolla_rotation
+            + rng.uniform(-math.radians(4.0), math.radians(4.0))
         )
+        petal_center = (
+            center[0] + math.cos(angle) * rng.uniform(38.0, 56.0)
+            + rng.uniform(-6.0, 6.0),
+            center[1] + math.sin(angle) * rng.uniform(28.0, 44.0)
+            + rng.uniform(-5.0, 5.0),
+        )
+        petals.append(
+            (
+                petal_center,
+                angle,
+                rng.uniform(200.0, 255.0),
+                rng.uniform(135.0, 180.0),
+                rng.uniform(0.0, math.tau),
+                0.82 + index * 0.06,
+            )
+        )
+
+    rng.shuffle(petals)
+    petals.sort(key=lambda petal: petal[0][1])
+    for petal_center, angle, length, width, noise_offset, depth in petals:
         _petal_layer(
             canvas,
             petal_center,
             angle,
-            rng.uniform(215.0, 245.0),
-            rng.uniform(145.0, 170.0),
+            length,
+            width,
             hue,
-            rng.uniform(0.0, math.tau),
+            noise_offset,
+            depth,
         )
     _draw_center(canvas, center, hue)
-    return canvas
+    return _apply_view_transform(
+        canvas,
+        center,
+        rng.uniform(-math.radians(7.0), math.radians(7.0)),
+        rng.uniform(0.94, 1.03),
+    )
 
 
 def render_poppy() -> Image.Image:
