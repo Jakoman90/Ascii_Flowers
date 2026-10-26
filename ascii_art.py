@@ -1,4 +1,4 @@
-"""Entry point for the procedural 3D-inspired ASCII flower renderer."""
+"""Entry point for the two-phase procedural ASCII renderer."""
 
 from poppy import OUTPUT_PATH, render_poppy
 

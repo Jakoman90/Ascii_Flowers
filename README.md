@@ -1,7 +1,7 @@
 # Ascii_Flowers
 
-Generatore procedurale di un fiore ASCII astratto, organico e dai colori neon
-su sfondo nero.
+Generatore procedurale di un papavero ASCII organico su sfondo nero, costruito
+con una pipeline separata in rendering diretto Pillow e post-processing ASCII.
 
 ## Installazione con `venv`
 
@@ -23,31 +23,22 @@ cartella `.venv` è esclusa dal controllo versione.
 python ascii_art.py
 ```
 
-Il comando genera e salva automaticamente `fiore_3d_ascii.png` su una tela
-nera da 1400x1400 pixel. La tela usa una griglia ASCII da 140 colonne con
-celle monospaziate da 10x18 pixel: ogni carattere è posizionato in una cella,
-mai su coordinate continue.
+Il comando genera e salva automaticamente `fiore_3d_ascii.png`. La Fase 1
+crea un pixel buffer Pillow nero da 800x800, disegna quattro petali pieni con
+contorni polari irregolari, gradienti radiali rosso/arancio neon, un gambo
+curvo verde brillante e un centro con dettagli gialli e arancioni. La Fase 2
+ridimensiona quel buffer sulla griglia ASCII da 140 colonne e 78 righe, quindi
+dipinge ogni carattere con `ImageDraw.text` su una tela nera da 1400x1404
+pixel.
 
-I sei petali mantengono profondità e illuminazione, ma hanno bordi fortemente
-perturbati da più frequenze sinusoidali. Dimensioni, inclinazioni e palette
-variano tra i petali per evitare forme ellittiche artificiali. La palette è
-neon: il rosso base è molto luminoso, le ombre restano cremisi e i riflessi
-tendono al rosa chiaro. La mappatura usa caratteri densi (`@`, `#`, `W`) nelle
-ombre profonde e caratteri più ariosi (`.`, `,`, `-`, `*`) nelle zone
-illuminate.
-
-La geometria del fiore occupa intenzionalmente circa metà della tela, lasciando
-spazio nero attorno. A ogni esecuzione la corolla usa una sola tinta HSV
-casuale tra rosso e oro (`0.0`-`0.16`); varia solo il valore di luminosità
-calcolato dallo shading locale. Il gambo resta sempre verde.
-
-Ogni esecuzione crea un nuovo stato casuale tramite `random`: il rumore dei
-bordi, la rotazione della corolla, le dimensioni dei petali, la curva e lo
-spessore del gambo e i jitter cromatici cambiano senza modificare la griglia,
-la risoluzione o il contrasto.
+Il rumore sinusoidale deforma radialmente i bordi dei petali; il gradiente
+mantiene il centro cremisi e porta i bordi verso rosa e bianco brillante. La
+Fase 2 usa la luminanza per scegliere caratteri densi (`@`, `#`, `W`) nelle
+ombre e caratteri leggeri (`.`, `,`, `-`, `*`) nelle zone illuminate,
+mantenendo il colore RGB del pixel renderizzato.
 
 La logica è divisa in moduli per facilitare l'aggiunta di altri fiori:
 
-- `ascii_renderer.py`: griglia, font, depth buffer, shading e rendering;
-- `poppy.py`: superfici 3D, petali sovrapposti, stami e gambo;
+- `ascii_renderer.py`: conversione del pixel buffer in ASCII colorata;
+- `poppy.py`: forme Pillow, gradienti neon, gambo, centro e pixel buffer;
 - `ascii_art.py`: punto di ingresso e salvataggio del PNG.
