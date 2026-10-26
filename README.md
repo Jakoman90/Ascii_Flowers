@@ -1,6 +1,7 @@
 # Ascii_Flowers
 
-Generatore procedurale di un fiore 3D in ASCII art a colori su sfondo nero.
+Generatore procedurale di un fiore ASCII astratto, organico e dai colori neon
+su sfondo nero.
 
 ## Installazione con `venv`
 
@@ -23,16 +24,27 @@ python ascii_art.py
 ```
 
 Il comando genera e salva automaticamente `fiore_3d_ascii.png` su una tela
-nera da 4000x4000 pixel. La tela viene suddivisa in una griglia rigida con
+nera da 1400x1400 pixel. La tela usa una griglia ASCII da 140 colonne con
 celle monospaziate da 10x18 pixel: ogni carattere è posizionato in una cella,
 mai su coordinate continue.
 
-I sei petali sono superfici ellittiche 3D con altezza Z, sovrapposizione e
-normali illuminate da una sorgente in alto a sinistra. Il colore usa shading
-Lambert con un riflesso speculare Phong semplificato: le zone in luce sono
-rosse e brillanti, mentre le rientranze diventano rosso scuro. Il centro
-contiene stami gialli, arancioni e bianchi; il gambo è spesso e verde, con una
-curva di Bézier e luce laterale.
+I sei petali mantengono profondità e illuminazione, ma hanno bordi fortemente
+perturbati da più frequenze sinusoidali. Dimensioni, inclinazioni e palette
+variano tra i petali per evitare forme ellittiche artificiali. La palette è
+neon: il rosso base è molto luminoso, le ombre restano cremisi e i riflessi
+tendono al rosa chiaro. La mappatura usa caratteri densi (`@`, `#`, `W`) nelle
+ombre profonde e caratteri più ariosi (`.`, `,`, `-`, `*`) nelle zone
+illuminate.
+
+La geometria del fiore occupa intenzionalmente circa metà della tela, lasciando
+spazio nero attorno. A ogni esecuzione la corolla usa una sola tinta HSV
+casuale tra rosso e oro (`0.0`-`0.16`); varia solo il valore di luminosità
+calcolato dallo shading locale. Il gambo resta sempre verde.
+
+Ogni esecuzione crea un nuovo stato casuale tramite `random`: il rumore dei
+bordi, la rotazione della corolla, le dimensioni dei petali, la curva e lo
+spessore del gambo e i jitter cromatici cambiano senza modificare la griglia,
+la risoluzione o il contrasto.
 
 La logica è divisa in moduli per facilitare l'aggiunta di altri fiori:
 

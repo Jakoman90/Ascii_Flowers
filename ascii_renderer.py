@@ -8,11 +8,11 @@ from typing import Final
 
 from PIL import Image, ImageDraw, ImageFont
 
-CANVAS_WIDTH: Final = 4000
-CANVAS_HEIGHT: Final = 4000
 CELL_WIDTH: Final = 10
 CELL_HEIGHT: Final = 18
-GRID_COLUMNS: Final = CANVAS_WIDTH // CELL_WIDTH
+GRID_COLUMNS: Final = 140
+CANVAS_WIDTH: Final = GRID_COLUMNS * CELL_WIDTH
+CANVAS_HEIGHT: Final = 1400
 GRID_ROWS: Final = math.ceil(CANVAS_HEIGHT / CELL_HEIGHT)
 
 RGB = tuple[int, int, int]
@@ -75,8 +75,8 @@ def luminance(color: RGB) -> float:
 
 
 def light_character(luminosity: float) -> str:
-    """Map shaded brightness to a character from dense to delicate."""
-    scale = "@#W8&%*+=-:. "
+    """Use dense glyphs in shadow and light glyphs on illuminated surfaces."""
+    scale = "@#WM8%*+-. ,"
     index = round(max(0.0, min(1.0, luminosity)) * (len(scale) - 1))
     return scale[index]
 
