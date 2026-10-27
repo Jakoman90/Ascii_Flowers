@@ -1,0 +1,74 @@
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface PetalParameters {
+  center: Point;
+  angle: number;
+  length: number;
+  width: number;
+  noiseOffset: number;
+  depth: number;
+  cup: number;
+  curl: number;
+  samples: number;
+  edgeNoise: [number, number];
+}
+
+export interface StemParameters {
+  start: Point;
+  control1: Point;
+  control2: Point;
+  end: Point;
+  width: number;
+  color: string;
+}
+
+export interface FlowerMap {
+  type: string;
+  seed: number;
+  center: Point;
+  hue: number;
+  saturation: number;
+  depth: number;
+  petals: PetalParameters[];
+  stem: StemParameters;
+  animation: FlowerPreset["animation"];
+  bouquet?: FlowerMap[];
+}
+
+export interface FlowerGenerator {
+  type: string;
+  createMap(seed: number): FlowerMap;
+  render(map: FlowerMap, size?: number): ImageData;
+  renderLayer?: (
+    map: FlowerMap,
+    layer: FlowerRenderLayer,
+    size?: number,
+  ) => ImageData;
+}
+
+export type FlowerRenderLayer = "stem" | "petals" | "center" | "all";
+
+export interface FlowerPreset {
+  type: string;
+  palette: {
+    hueRange: [number, number][];
+    saturation: number;
+    value: number;
+    edgeSaturation: number;
+  };
+  petalStyle: {
+    count: number;
+    samples: number;
+    edgeNoise: [number, number];
+    curl: [number, number];
+    cup: [number, number];
+  };
+  animation: {
+    rotationSpeed: number;
+    swayAmplitude: number;
+    swaySpeed: number;
+  };
+}

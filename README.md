@@ -1,44 +1,61 @@
-# Ascii_Flowers
+# Ascii Flowers
 
-Generatore procedurale di un papavero ASCII organico su sfondo nero, costruito
-con una pipeline separata in rendering diretto Pillow e post-processing ASCII.
+Generatore procedurale di fiori ASCII colorati per il browser, costruito con
+TypeScript, Vite e PixiJS.
 
-## Installazione con `venv`
+## Installazione
 
-Da PowerShell, nella cartella del progetto:
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-Le dipendenze sono dichiarate in [requirements.txt](requirements.txt). La
-cartella `.venv` è esclusa dal controllo versione.
-
-## Utilizzo
+Dalla cartella del progetto:
 
 ```powershell
-python ascii_art.py
+npm.cmd install
 ```
 
-Il comando genera e salva automaticamente `fiore_3d_ascii.png`. La Fase 1
-crea un pixel buffer Pillow nero da 800x800, disegna quattro petali pieni con
-contorni polari irregolari, gradienti radiali rosso/arancio neon, un gambo
-curvo verde brillante e un centro con dettagli gialli e arancioni. La Fase 2
-ridimensiona quel buffer sulla griglia ASCII da 220 colonne e 155 righe, quindi
-dipinge ogni carattere con `ImageDraw.text` su una tela nera da 1980x2015
-pixel, usando celle compatte da 9x13 pixel per un effetto scanline fitto.
+## Sviluppo
 
-Il rumore sinusoidale deforma radialmente i bordi dei petali; il gradiente
-mantiene il centro cremisi e porta i bordi verso rosa e bianco brillante. La
-Fase 2 usa la luminanza per scegliere caratteri densi (`@`, `#`, `W`) nelle
-ombre e caratteri leggeri (`.`, `,`, `-`, `*`) nelle zone illuminate,
-mantenendo il colore RGB del pixel renderizzato.
+Avvia il server Vite:
 
-La logica è divisa in moduli per facilitare l'aggiunta di altri fiori:
+```powershell
+npm.cmd run dev
+```
 
-- `ascii_renderer.py`: conversione del pixel buffer in ASCII colorata;
-- `poppy.py`: forme Pillow, gradienti neon, gambo, centro e pixel buffer;
-- `ascii_art.py`: punto di ingresso e salvataggio del PNG.
+Il generatore può essere scelto tramite query string:
+
+```text
+/?flower=poppy
+/?flower=daisy
+```
+
+## Build
+
+La build di produzione esegue prima il controllo TypeScript:
+
+```powershell
+npm.cmd run build
+```
+
+## Struttura
+
+La pipeline condivisa è:
+
+```text
+FlowerGenerator → ImageData → ASCII → PixiJS texture
+```
+
+- `src/flowers/types.ts`: contratti comuni per mappe e generatori;
+- `src/flowers/poppy.ts`: geometria e shading del papavero;
+- `src/flowers/daisy.ts`: geometria della margherita;
+- `src/flowers/registry.ts`: registro dei generatori disponibili;
+- `src/flowers/flower-presets.json`: palette e parametri dei fiori;
+- `src/asciiRenderer.ts`: conversione da pixel buffer ad ASCII colorata;
+- `src/main.ts`: inizializzazione PixiJS, layout e interazione;
+- `src/style.css`: stile della pagina e della canvas.
+
+Il generatore del papavero produce un bouquet di cinque fiori con corolle
+disposte a ventaglio e steli lunghi che convergono verso una base stretta.
+Le corolle sono leggermente ridotte per restare visibili senza perdere la
+sovrapposizione. Le istanze hanno un ordine di profondità esplicito: quelle
+posteriori vengono disegnate per prime, così petali e steli anteriori coprono
+correttamente gli elementi dietro e le ombre ne modificano l'illuminazione.
+Ogni fiore sceglie in modo deterministico, a partire dal seed, una tonalità tra
+arancione, giallo, rosso, rosa, bianco e viola.
