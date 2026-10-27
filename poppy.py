@@ -32,6 +32,8 @@ def _single_petal_polygon(
     length: float,
     width: float,
     noise_offset: float,
+    cup: float,
+    curl: float,
 ) -> list[tuple[int, int]]:
     """Create one irregular, full petal outline from a polar curve."""
     points: list[tuple[int, int]] = []
@@ -45,6 +47,14 @@ def _single_petal_polygon(
         )
         local_x = length * radial * edge_noise
         local_y = width * math.sin(theta) * (0.72 + 0.12 * radial)
+        local_y += (
+            curl
+            * width
+            * math.sin(theta * 3.0 + noise_offset)
+            * radial
+            * 0.12
+        )
+        local_x += cup * length * (1.0 - radial) * 0.035
         rotated_x, rotated_y = _rotate((local_x, local_y), angle)
         points.append((round(center[0] + rotated_x), round(center[1] + rotated_y)))
     return points
@@ -59,10 +69,20 @@ def _petal_layer(
     hue: float,
     noise_offset: float,
     depth: float,
+    cup: float,
+    curl: float,
 ) -> None:
     """Fill one petal with an inner crimson-to-outer-neon radial gradient."""
     mask = Image.new("L", canvas.size, 0)
-    polygon = _single_petal_polygon(center, angle, length, width, noise_offset)
+    polygon = _single_petal_polygon(
+        center,
+        angle,
+        length,
+        width,
+        noise_offset,
+        cup,
+        curl,
+    )
     ImageDraw.Draw(mask).polygon(polygon, fill=255)
     shadow = Image.new("L", canvas.size, 0)
     shadow.paste(mask, (6, 10))
@@ -85,17 +105,71 @@ def _petal_layer(
     extent = math.ceil(math.hypot(length, width))
     for y in range(max(0, round(center_y - extent)), min(RENDER_SIZE, round(center_y + extent + 1))):
         for x in range(max(0, round(center_x - extent)), min(RENDER_SIZE, round(center_x + extent + 1))):
-            distance = math.sqrt(
-                ((x - center_x) / max(length, 1.0)) ** 2
-                + ((y - center_y) / max(width, 1.0)) ** 2
+            local_x, local_y = _rotate(
+                (x - center_x, y - center_y),
+                -angle,
             )
-            light = max(0.0, min(1.0, 1.0 - distance))
-            # Keep shadows saturated while transitioning smoothly to warm highlights.
-            value = (0.62 + 0.28 * light) * depth
-            saturation = max(0.22, 0.94 - light * 0.68)
-            rgb = colorsys.hsv_to_rgb(hue, saturation, min(1.0, value))
+            axial = max(0.0, min(1.0, local_x / max(length, 1.0)))
+            across = max(0.0, min(1.0, 1.0 - abs(local_y) / max(width, 1.0)))
+            cup_height = (
+                cup
+                * math.sin(axial * math.pi)
+                * (0.55 + 0.45 * across)
+            )
+            fold = curl * (
+                0.035 * math.sin(axial * math.tau * 3.0 + noise_offset)
+                + 0.022 * math.sin(local_y / max(width, 1.0) * math.tau * 4.0)
+            )
+            surface_height = cup_height + fold
+            slope_x = cup * math.pi * math.cos(axial * math.pi) / max(length, 1.0)
+            slope_y = -cup * math.sin(axial * math.pi) * 0.45 / max(width, 1.0)
+            surface_light = max(
+                0.0,
+                min(1.0, 0.5 + 0.9 * (0.55 - slope_x * 0.4 - slope_y * 0.3)),
+            )
+            fold_wave = (
+                math.sin(axial * math.tau * 3.0 + noise_offset)
+                + 0.55 * math.sin(local_y / max(width, 1.0) * math.tau * 2.5 - noise_offset)
+            ) / 1.55
+            longitudinal_light = 0.12 + 0.72 * axial + 0.12 * across
+            light = max(
+                0.0,
+                min(1.0, longitudinal_light + 0.08 * fold_wave),
+            )
+            base_stain = math.exp(
+                -((axial / 0.22) ** 2 + (local_y / max(width * 0.34, 1.0)) ** 2)
+            )
+            base_stain *= 0.82 + 0.18 * math.sin(noise_offset + local_y * 0.025)
+            petal_light_direction = 0.5 + 0.5 * math.cos(angle - 0.7)
+            body_hue = (
+                hue
+                + 0.018 * axial
+                + 0.008 * fold_wave
+                + 0.008 * petal_light_direction
+            ) % 1.0
+            value = (
+                0.43
+                + 0.25 * light
+                + 0.12 * surface_light
+                + 0.08 * surface_height
+                + 0.06 * petal_light_direction
+                - 0.22 * base_stain
+            ) * depth
+            saturation = min(
+                1.0,
+                0.98 - 0.14 * axial + 0.05 * base_stain,
+            )
+            rgb = colorsys.hsv_to_rgb(
+                body_hue,
+                saturation,
+                max(0.22, min(1.0, value)),
+            )
             # The final few pixels of the petal carry a hot neon edge.
-            edge = max(0.0, min(1.0, (distance - 0.82) / 0.18)) ** 0.7
+            edge = max(
+                0.0,
+                min(1.0, (1.0 - across - 0.68) / 0.32),
+            ) ** 0.7
+            edge = max(edge, max(0.0, min(1.0, (axial - 0.86) / 0.14)))
             edge_rgb = colorsys.hsv_to_rgb(
                 (hue + 0.025) % 1.0,
                 0.72,
@@ -106,9 +180,10 @@ def _petal_layer(
                 for channel, edge_channel in zip(rgb, edge_rgb)
             )
             # A smooth curve carries saturated crimson into bright highlights.
-            highlight = max(0.0, min(1.0, (light - 0.48) / 0.52)) ** 1.5
+            highlight = max(0.0, min(1.0, (light - 0.62) / 0.38)) ** 1.7
+            highlight *= 0.35 + 0.65 * (1.0 - base_stain)
             pixels[x, y] = tuple(
-                round((channel * (1.0 - highlight) + highlight) * 255)
+                round(min(1.0, channel * (1.0 + 0.20 * highlight)) * 255)
                 for channel in rgb
             )
     outline_color = colorsys.hsv_to_rgb(hue, 0.92, max(0.18, 0.34 * depth))
@@ -276,7 +351,11 @@ def render_pixel_buffer(rng: random.Random | None = None) -> Image.Image:
 
     corolla_rotation = rng.uniform(-math.radians(4.0), math.radians(4.0))
     _draw_stem(canvas, center, rng)
-    petals: list[tuple[Point, float, float, float, float, float]] = []
+    base_length = rng.uniform(220.0, 238.0)
+    base_width = rng.uniform(150.0, 166.0)
+    base_cup = rng.uniform(1.12, 1.34)
+    base_curl = rng.uniform(1.02, 1.22)
+    petals: list[tuple[Point, float, float, float, float, float, float, float]] = []
     for index in range(PETAL_COUNT):
         angle = (
             index * math.tau / PETAL_COUNT
@@ -293,16 +372,27 @@ def render_pixel_buffer(rng: random.Random | None = None) -> Image.Image:
             (
                 petal_center,
                 angle,
-                rng.uniform(200.0, 255.0),
-                rng.uniform(135.0, 180.0),
+                base_length * rng.uniform(0.95, 1.05),
+                base_width * rng.uniform(0.95, 1.05),
                 rng.uniform(0.0, math.tau),
                 0.82 + index * 0.06,
+                base_cup * rng.uniform(0.95, 1.05),
+                base_curl * rng.uniform(0.94, 1.06),
             )
         )
 
     rng.shuffle(petals)
     petals.sort(key=lambda petal: petal[0][1])
-    for petal_center, angle, length, width, noise_offset, depth in petals:
+    for (
+        petal_center,
+        angle,
+        length,
+        width,
+        noise_offset,
+        depth,
+        cup,
+        curl,
+    ) in petals:
         _petal_layer(
             canvas,
             petal_center,
@@ -312,6 +402,8 @@ def render_pixel_buffer(rng: random.Random | None = None) -> Image.Image:
             hue,
             noise_offset,
             depth,
+            cup,
+            curl,
         )
     _draw_center(canvas, center, hue)
     return _apply_view_transform(
