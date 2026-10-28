@@ -6,6 +6,9 @@ interface BouquetLayout {
   y: number;
   stemX: number;
   z: number;
+  height: number;
+  stemBaseX: number;
+  stemBaseZ: number;
 }
 
 function renderBouquet(
@@ -30,7 +33,7 @@ function renderBouquet(
   context.fillRect(0, 0, size, size);
 
   const flowers = [...(map.bouquet ?? [map])].sort(
-    (first, second) => first.depth - second.depth,
+    (first, second) => first.center.y - second.center.y,
   );
   for (const flower of flowers) {
     for (const layer of ["stem", "petals", "center"] as const) {
@@ -103,27 +106,48 @@ function translateMap(
 
 function createLayouts(seed: number, flowerCount: number): BouquetLayout[] {
   const random = new SeededRandom(seed ^ 0x6d2b79f5);
+  const ringCounts = [1, 6, 8, 9];
+  const ringRadii = [0, 118, 208, 286];
+  const layouts: BouquetLayout[] = [];
+  let created = 0;
 
-  return Array.from({ length: flowerCount }, (_, index) => {
-    const radius = 286 * Math.sqrt((index + 0.5) / flowerCount);
-    const angle =
-      index * Math.PI * (3 - Math.sqrt(5)) + random.range(-0.18, 0.18);
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius;
+  for (let ring = 0; ring < ringCounts.length && created < flowerCount; ring += 1) {
+    const count = Math.min(ringCounts[ring], flowerCount - created);
+    const ringRotation = random.range(0, Math.PI * 2);
+    const radius = ringRadii[ring];
+    for (let index = 0; index < count; index += 1) {
+      const angle =
+        ringRotation +
+        (index * Math.PI * 2) / count +
+        random.range(-0.08, 0.08);
+      const radialJitter = ring === 0 ? 0 : random.range(-10, 10);
+      const positionRadius = radius + radialJitter;
+      const x = Math.cos(angle) * positionRadius;
+      const y = Math.sin(angle) * positionRadius;
+      const baseAngle = random.range(0, Math.PI * 2);
+      const baseRadius = random.range(0, 42);
+      layouts.push({
+        x,
+        y,
+        stemX: x * 0.1 + random.range(-8, 8),
+        z: random.range(-0.85, 0.85),
+        height:
+          1.2 * (1 - positionRadius / ringRadii[ringRadii.length - 1]) +
+          random.range(-0.08, 0.08),
+        stemBaseX: 500 + Math.cos(baseAngle) * baseRadius,
+        stemBaseZ: 500 + Math.sin(baseAngle) * baseRadius,
+      });
+    }
+    created += count;
+  }
 
-    return {
-      x,
-      y,
-      stemX: x * 0.1 + random.range(-8, 8),
-      z: random.range(-0.85, 0.85),
-    };
-  });
+  return layouts;
 }
 
 export function createBouquetMap(
   seed: number,
   flowerGenerator: FlowerGenerator,
-  flowerCount = 18,
+  flowerCount = 24,
 ): FlowerMap {
   const layouts = createLayouts(seed, flowerCount);
   const flowers = layouts.map((layout, index) =>
@@ -149,7 +173,13 @@ export function createBouquetMap(
     flower.stem.control1.y = Math.max(flower.stem.control1.y, 620);
     flower.stem.control2.y = Math.max(flower.stem.control2.y, 830);
     flower.stem.end.y = 982;
-    flower.sceneOffset = { x: 0, y: 0, z: layout.z };
+    flower.sceneOffset = {
+      x: 0,
+      y: layout.height,
+      z: layout.z,
+      stemBaseX: layout.stemBaseX,
+      stemBaseZ: layout.stemBaseZ,
+    };
   }
 
   const representative = flowers[flowers.length - 1];
@@ -166,7 +196,7 @@ export function createBouquetMap(
 
 export function createBouquetGenerator(
   flowerGenerator: FlowerGenerator,
-  flowerCount = 18,
+  flowerCount = 24,
 ): FlowerGenerator {
   return {
     type: flowerGenerator.type,

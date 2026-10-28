@@ -16,6 +16,8 @@ body,
   margin: 0;
   overflow: hidden;
   background: #050505;
+  display: grid;
+  place-items: center;
 }
 
 canvas {

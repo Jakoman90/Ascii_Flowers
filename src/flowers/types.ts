@@ -36,7 +36,13 @@ export interface FlowerMap {
   stem: StemParameters;
   animation: FlowerPreset["animation"];
   bouquet?: FlowerMap[];
-  sceneOffset?: { x: number; y: number; z: number };
+  sceneOffset?: {
+    x: number;
+    y: number;
+    z: number;
+    stemBaseX?: number;
+    stemBaseZ?: number;
+  };
 }
 
 export interface FlowerGenerator {

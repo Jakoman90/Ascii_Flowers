@@ -18,6 +18,7 @@ import {
 import type { FlowerMap, PetalParameters, Point } from "./flowers/types.ts";
 
 const WORLD_SCALE = 0.01;
+const BOUQUET_BASE_HEIGHT = -4.2;
 
 function worldPoint(point: Point, z: number): Vector3 {
   return new Vector3(
@@ -107,13 +108,38 @@ function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
   return mesh;
 }
 
-function createStem(map: FlowerMap): Mesh {
+function createStem(map: FlowerMap, isBouquet: boolean): Mesh {
   const { stem } = map;
+  const bouquetPoint = (point: Point): Vector3 => {
+    const headHeight = 0.8 + (map.sceneOffset?.y ?? 0);
+    const stemProgress = Math.max(
+      0,
+      Math.min(
+        1,
+        (point.y - stem.start.y) / Math.max(stem.end.y - stem.start.y, 1),
+      ),
+    );
+    return new Vector3(
+      ((point.x * (1 - stemProgress) +
+        (map.sceneOffset?.stemBaseX ?? 500) * stemProgress) -
+        500) *
+        WORLD_SCALE,
+      headHeight +
+        (BOUQUET_BASE_HEIGHT - headHeight) * stemProgress,
+      ((map.center.y * (1 - stemProgress) +
+        (map.sceneOffset?.stemBaseZ ?? 500) * stemProgress) -
+        500) *
+        WORLD_SCALE,
+    );
+  };
+  const point = isBouquet
+    ? bouquetPoint
+    : (value: Point) => worldPoint(value, map.depth * 0.08);
   const curve = new THREECurve(
-    worldPoint(stem.start, map.depth * 0.08),
-    worldPoint(stem.control1, map.depth * 0.08),
-    worldPoint(stem.control2, map.depth * 0.08),
-    worldPoint(stem.end, map.depth * 0.08),
+    point(stem.start),
+    point(stem.control1),
+    point(stem.control2),
+    point(stem.end),
   );
   const material = new MeshStandardMaterial({
     color: new Color(stem.color),
@@ -154,7 +180,7 @@ class THREECurve extends Curve<Vector3> {
   }
 }
 
-function createFlower(map: FlowerMap): Group {
+function createFlower(map: FlowerMap, isBouquet: boolean): Group {
   const group = new Group();
   if (map.sceneOffset) {
     group.position.z = map.sceneOffset.z;
@@ -163,9 +189,17 @@ function createFlower(map: FlowerMap): Group {
     map.petals.reduce((sum, petal) => sum + petal.length, 0) /
     Math.max(1, map.petals.length) /
     230;
-  group.add(createStem(map));
+  group.add(createStem(map, isBouquet));
   const head = new Group();
-  head.position.copy(worldPoint(map.center, map.depth * 0.08));
+  head.position.copy(
+    isBouquet
+      ? new Vector3(
+          (map.center.x - 500) * WORLD_SCALE,
+          0.8 + (map.sceneOffset?.y ?? 0),
+          (map.center.y - 500) * WORLD_SCALE,
+        )
+      : worldPoint(map.center, map.depth * 0.08),
+  );
   head.rotation.order = "YXZ";
   head.rotation.x = -0.18 + Math.sin(map.seed * 0.17) * 0.1;
   head.rotation.y = Math.cos(map.seed * 0.11) * 0.18;
@@ -240,10 +274,11 @@ export class ThreeBouquetRenderer {
     const keyLight = new DirectionalLight(0xffffff, 2.8);
     keyLight.position.set(-4, 5, 8);
     this.scene.add(keyLight);
-    this.camera.position.set(0, 8, 18);
-    this.camera.lookAt(0, 0, 0);
+    this.camera.position.set(0, 9.5, 18);
+    this.camera.lookAt(0, -0.8, 0);
+    const isBouquet = Boolean(map.bouquet);
     for (const flower of map.bouquet ?? [map]) {
-      this.bouquet.add(createFlower(flower));
+      this.bouquet.add(createFlower(flower, isBouquet));
     }
     this.scene.add(this.bouquet);
   }
