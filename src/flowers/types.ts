@@ -43,6 +43,7 @@ export interface FlowerGenerator {
   type: string;
   createMap(seed: number): FlowerMap;
   render(map: FlowerMap, size?: number): ImageData;
+  bouquetCenterScale?: number;
   renderLayer?: (
     map: FlowerMap,
     layer: FlowerRenderLayer,

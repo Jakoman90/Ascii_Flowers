@@ -410,92 +410,6 @@ export function createPoppyMap(
   };
 }
 
-function translateMap(
-  map: FlowerMap,
-  offset: Point,
-  depth: number,
-  scale: number,
-): FlowerMap {
-  const translatePoint = (point: Point): Point => ({
-    x: map.center.x + (point.x - map.center.x) * scale + offset.x,
-    y: map.center.y + (point.y - map.center.y) * scale + offset.y,
-  });
-  return {
-    ...map,
-    center: translatePoint(map.center),
-    depth,
-    petals: map.petals.map((petal) => ({
-      ...petal,
-      center: translatePoint(petal.center),
-      length: petal.length * scale,
-      width: petal.width * scale,
-    })),
-    stem: {
-      ...map.stem,
-      start: translatePoint(map.stem.start),
-      control1: translatePoint(map.stem.control1),
-      control2: translatePoint(map.stem.control2),
-      end: translatePoint(map.stem.end),
-    },
-  };
-}
-
-function createBouquetMap(seed: number, preset: FlowerPreset): FlowerMap {
-  const layouts = [
-    { x: -292, y: -22, stemX: -30, z: -0.7 },
-    { x: -252, y: -116, stemX: -26, z: 0.4 },
-    { x: -150, y: -178, stemX: -20, z: -0.4 },
-    { x: -18, y: -194, stemX: -10, z: 0.6 },
-    { x: 118, y: -176, stemX: 2, z: -0.2 },
-    { x: 230, y: -112, stemX: 18, z: 0.5 },
-    { x: 286, y: -18, stemX: 30, z: -0.6 },
-    { x: 236, y: 66, stemX: 24, z: 0.3 },
-    { x: 126, y: 112, stemX: 12, z: -0.3 },
-    { x: 0, y: 124, stemX: 0, z: 0.7 },
-    { x: -126, y: 112, stemX: -12, z: -0.2 },
-    { x: -236, y: 66, stemX: -24, z: 0.5 },
-    { x: -136, y: -54, stemX: -14, z: 0.8 },
-    { x: -18, y: -72, stemX: -3, z: -0.5 },
-    { x: 104, y: -48, stemX: 10, z: 0.4 },
-    { x: 132, y: 42, stemX: 14, z: -0.7 },
-    { x: 0, y: 56, stemX: 0, z: 0.2 },
-    { x: -112, y: 42, stemX: -10, z: -0.4 },
-  ];
-  const flowers = layouts.map((layout, index) =>
-    translateMap(
-      createPoppyMap(seed + (index + 1) * 7919, preset),
-      layout,
-      index,
-      0.64,
-    ),
-  );
-  const stemBaseX = 500;
-  for (const [index, flower] of flowers.entries()) {
-    const startX = flower.stem.start.x;
-    const targetX = stemBaseX + layouts[index].stemX;
-    flower.stem.control1.x =
-      targetX + (startX - targetX) * 0.42;
-    flower.stem.control2.x =
-      targetX + (flower.stem.end.x - targetX) * 0.18;
-    flower.stem.start.x = flower.center.x;
-    flower.stem.start.y = flower.center.y + 32;
-    flower.stem.end.x = targetX;
-    flower.stem.control1.y = Math.max(flower.stem.control1.y, 620);
-    flower.stem.control2.y = Math.max(flower.stem.control2.y, 830);
-    flower.stem.end.y = 982;
-    flower.sceneOffset = {
-      x: 0,
-      y: 0,
-      z: layouts[index].z,
-    };
-  }
-  return {
-    ...flowers[flowers.length - 1],
-    bouquet: flowers,
-    depth: 0,
-  };
-}
-
 function drawStem(context: CanvasRenderingContext2D, map: FlowerMap): void {
   const { stem } = map;
   context.lineCap = "round";
@@ -606,19 +520,6 @@ function drawCenter(
   context.shadowColor = "transparent";
 }
 
-function drawScaledCenter(
-  context: CanvasRenderingContext2D,
-  center: Point,
-  scale: number,
-): void {
-  context.save();
-  context.translate(center.x, center.y);
-  context.scale(scale, scale);
-  context.translate(-center.x, -center.y);
-  drawCenter(context, center);
-  context.restore();
-}
-
 export function renderPoppy(
   map: FlowerMap,
   size = SIZE,
@@ -639,22 +540,6 @@ export function renderPoppy(
   }
   const scale = size / SIZE;
   context.scale(scale, scale);
-  const flowers = [...(map.bouquet ?? [map])].sort(
-    (first, second) => first.depth - second.depth,
-  );
-  if (map.bouquet && layer !== "all") {
-    return context.getImageData(0, 0, size, size);
-  }
-  if (map.bouquet) {
-    for (const flower of flowers) {
-      drawStem(context, flower);
-      for (const petal of flower.petals) {
-        drawPetal(context, petal, flower.hue, flower.saturation);
-      }
-      drawScaledCenter(context, flower.center, 0.64);
-    }
-    return context.getImageData(0, 0, size, size);
-  }
   if (layer === "stem" || layer === "all") {
     drawStem(context, map);
   }
@@ -671,7 +556,8 @@ export function renderPoppy(
 
 export const poppyGenerator = {
   type: "poppy",
-  createMap: (seed: number) => createBouquetMap(seed, POPPY_PRESET),
+  bouquetCenterScale: 0.64,
+  createMap: (seed: number) => createPoppyMap(seed, POPPY_PRESET),
   render: renderPoppy,
   renderLayer: (
     map: FlowerMap,

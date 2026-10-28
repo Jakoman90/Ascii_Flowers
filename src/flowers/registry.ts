@@ -1,10 +1,11 @@
+import { createBouquetGenerator } from "./bouquet.ts";
 import { daisyGenerator } from "./daisy.ts";
 import { poppyGenerator } from "./poppy.ts";
 import type { FlowerGenerator } from "./types.ts";
 
 const generators: Record<string, FlowerGenerator> = {
   daisy: daisyGenerator,
-  poppy: poppyGenerator,
+  poppy: createBouquetGenerator(poppyGenerator),
 };
 
 export function getFlowerGenerator(type: string): FlowerGenerator {
