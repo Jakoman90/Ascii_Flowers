@@ -442,18 +442,22 @@ function translateMap(
 
 function createBouquetMap(seed: number, preset: FlowerPreset): FlowerMap {
   const layouts = [
-    { x: -190, y: -54, stemX: -26 },
-    { x: 178, y: -38, stemX: 24 },
-    { x: -102, y: 10, stemX: -13 },
-    { x: 94, y: 22, stemX: 13 },
-    { x: 0, y: 58, stemX: 0 },
+    { x: -220, y: -174, stemX: -30 },
+    { x: -72, y: -238, stemX: -14 },
+    { x: 86, y: -226, stemX: 14 },
+    { x: 222, y: -148, stemX: 30 },
+    { x: -178, y: -48, stemX: -22 },
+    { x: -4, y: -72, stemX: 0 },
+    { x: 174, y: -40, stemX: 22 },
+    { x: -88, y: 58, stemX: -10 },
+    { x: 90, y: 52, stemX: 10 },
   ];
   const flowers = layouts.map((layout, index) =>
     translateMap(
       createPoppyMap(seed + (index + 1) * 7919, preset),
       layout,
       index,
-      0.86,
+      0.64,
     ),
   );
   const stemBaseX = 500;
@@ -464,6 +468,8 @@ function createBouquetMap(seed: number, preset: FlowerPreset): FlowerMap {
       targetX + (startX - targetX) * 0.42;
     flower.stem.control2.x =
       targetX + (flower.stem.end.x - targetX) * 0.18;
+    flower.stem.start.x = flower.center.x;
+    flower.stem.start.y = flower.center.y + 78;
     flower.stem.end.x = targetX;
     flower.stem.control1.y = Math.max(flower.stem.control1.y, 620);
     flower.stem.control2.y = Math.max(flower.stem.control2.y, 830);
@@ -586,6 +592,19 @@ function drawCenter(
   context.shadowColor = "transparent";
 }
 
+function drawScaledCenter(
+  context: CanvasRenderingContext2D,
+  center: Point,
+  scale: number,
+): void {
+  context.save();
+  context.translate(center.x, center.y);
+  context.scale(scale, scale);
+  context.translate(-center.x, -center.y);
+  drawCenter(context, center);
+  context.restore();
+}
+
 export function renderPoppy(
   map: FlowerMap,
   size = SIZE,
@@ -618,7 +637,7 @@ export function renderPoppy(
       for (const petal of flower.petals) {
         drawPetal(context, petal, flower.hue, flower.saturation);
       }
-      drawCenter(context, flower.center);
+      drawScaledCenter(context, flower.center, 0.64);
     }
     return context.getImageData(0, 0, size, size);
   }

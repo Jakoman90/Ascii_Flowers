@@ -51,10 +51,16 @@ FlowerGenerator → ImageData → ASCII → PixiJS texture
 - `src/main.ts`: inizializzazione PixiJS, layout e interazione;
 - `src/style.css`: stile della pagina e della canvas.
 
-Il generatore del papavero produce un bouquet di cinque fiori con corolle
-disposte a ventaglio e steli lunghi che convergono verso una base stretta.
-Le corolle sono leggermente ridotte per restare visibili senza perdere la
-sovrapposizione. Le istanze hanno un ordine di profondità esplicito: quelle
+Il renderer ASCII usa una griglia di 220 colonne per 165 righe, con celle
+compatte da 7x11 pixel e avanzamento verticale di 9 pixel. Questa densità
+mantiene leggibili i fiori piccoli e riduce i vuoti neri nelle aree chiare
+usando una scala di caratteri che va da `.` a `@`.
+
+Il generatore del papavero produce un bouquet di nove fiori con corolle
+disposte su più livelli e steli lunghi che convergono verso una base stretta.
+Le corolle sono ridotte per permettere una composizione più ampia e leggibile,
+con alcuni fiori anche nella parte alta. Le istanze hanno un ordine di
+profondità esplicito: quelle
 posteriori vengono disegnate per prime, così petali e steli anteriori coprono
 correttamente gli elementi dietro e le ombre ne modificano l'illuminazione.
 Ogni fiore sceglie in modo deterministico, a partire dal seed, una tonalità tra

@@ -1,10 +1,10 @@
 
-const ASCII_SCALE = "@#%&8*+=";
-const DEFAULT_COLUMNS = 170;
-const DEFAULT_ROWS = 125;
-const CELL_WIDTH = 9;
-const CELL_HEIGHT = 13;
-const ROW_ADVANCE = 11;
+const ASCII_SCALE = ".:-=+*#%@";
+const DEFAULT_COLUMNS = 220;
+const DEFAULT_ROWS = 165;
+const CELL_WIDTH = 7;
+const CELL_HEIGHT = 11;
+const ROW_ADVANCE = 9;
 
 export interface AsciiRenderOptions {
   columns?: number;
@@ -19,7 +19,7 @@ function luminance(red: number, green: number, blue: number): number {
 }
 
 function characterForLuminance(value: number): string {
-  const adjusted = Math.max(0, Math.min(1, value)) ** 1.35;
+  const adjusted = Math.max(0, Math.min(1, value)) ** 0.9;
   const index = Math.min(
     ASCII_SCALE.length - 1,
     Math.floor(adjusted * ASCII_SCALE.length),
