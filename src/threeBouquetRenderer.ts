@@ -1,0 +1,266 @@
+import {
+  AmbientLight,
+  Color,
+  Curve,
+  DirectionalLight,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Scene,
+  SphereGeometry,
+  TubeGeometry,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import type { FlowerMap, PetalParameters, Point } from "./flowers/types.ts";
+
+const WORLD_SCALE = 0.01;
+
+function worldPoint(point: Point, z: number): Vector3 {
+  return new Vector3(
+    (point.x - 500) * WORLD_SCALE,
+    (500 - point.y) * WORLD_SCALE,
+    z,
+  );
+}
+
+function flowerColor(map: FlowerMap, lightness: number): Color {
+  return new Color().setHSL(map.hue, Math.min(1, map.saturation), lightness);
+}
+
+function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
+  const material = new MeshStandardMaterial({
+    color: flowerColor(map, 0.5 + petal.depth * 0.24),
+    roughness: 0.58,
+    metalness: 0,
+    side: 2,
+  });
+  const radialSegments = 18;
+  const acrossSegments = 8;
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  const length = petal.length * WORLD_SCALE;
+  const width = petal.width * WORLD_SCALE;
+  const flowerScale = petal.length / 230;
+  const baseDrop = -92 * flowerScale * WORLD_SCALE * 0.48;
+  for (let radialIndex = 0; radialIndex <= radialSegments; radialIndex += 1) {
+    const axial = radialIndex / radialSegments;
+    const edgeNoise =
+      1 +
+      petal.edgeNoise[0] * Math.sin(axial * Math.PI * 7 + petal.noiseOffset) +
+      petal.edgeNoise[1] * Math.sin(axial * Math.PI * 13 - petal.noiseOffset * 0.7);
+    const halfWidth =
+      width *
+      Math.sin(axial * Math.PI * 0.92) ** 0.58 *
+      edgeNoise *
+      (0.72 + 0.28 * axial);
+    const coneRise =
+      (0.08 + 1.05 * petal.cup) *
+      (axial ** 1.5) *
+      WORLD_SCALE *
+      100;
+    const bowlRise =
+      Math.sin(axial * Math.PI * 0.86) ** 0.8 *
+      (0.22 + 0.16 * petal.curl) *
+      WORLD_SCALE *
+      55;
+    for (let acrossIndex = 0; acrossIndex <= acrossSegments; acrossIndex += 1) {
+      const across = acrossIndex / acrossSegments * 2 - 1;
+      const fold =
+        Math.sin(axial * Math.PI * 3 + petal.noiseOffset) *
+        Math.sin((across + 1) * Math.PI * 2) *
+        petal.curl *
+        WORLD_SCALE *
+        7;
+      const edgeLift =
+        Math.abs(across) ** 1.7 *
+        (0.06 + 0.24 * axial) *
+        WORLD_SCALE *
+        45;
+      vertices.push(
+        length * axial,
+        baseDrop + coneRise + bowlRise + edgeLift + fold,
+        halfWidth * across,
+      );
+    }
+  }
+  for (let radialIndex = 0; radialIndex < radialSegments; radialIndex += 1) {
+    for (let acrossIndex = 0; acrossIndex < acrossSegments; acrossIndex += 1) {
+      const row = acrossSegments + 1;
+      const current = radialIndex * row + acrossIndex;
+      const next = current + row;
+      indices.push(current, next, current + 1, next, next + 1, current + 1);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const mesh = new Mesh(geometry, material);
+  mesh.position.set(0, 0, 0);
+  mesh.rotation.order = "YXZ";
+  mesh.rotation.y = petal.angle;
+  mesh.rotation.x = -0.04 + petal.cup * 0.012;
+  return mesh;
+}
+
+function createStem(map: FlowerMap): Mesh {
+  const { stem } = map;
+  const curve = new THREECurve(
+    worldPoint(stem.start, map.depth * 0.08),
+    worldPoint(stem.control1, map.depth * 0.08),
+    worldPoint(stem.control2, map.depth * 0.08),
+    worldPoint(stem.end, map.depth * 0.08),
+  );
+  const material = new MeshStandardMaterial({
+    color: new Color(stem.color),
+    roughness: 0.85,
+  });
+  return new Mesh(
+    new TubeGeometry(curve, 32, stem.width * WORLD_SCALE * 0.42, 8, false),
+    material,
+  );
+}
+
+class THREECurve extends Curve<Vector3> {
+  constructor(
+    private readonly start: Vector3,
+    private readonly control1: Vector3,
+    private readonly control2: Vector3,
+    private readonly end: Vector3,
+  ) {
+    super();
+  }
+
+  getPoint(t: number, target = new Vector3()): Vector3 {
+    const inverse = 1 - t;
+    return target.set(
+      inverse ** 3 * this.start.x +
+        3 * inverse ** 2 * t * this.control1.x +
+        3 * inverse * t ** 2 * this.control2.x +
+        t ** 3 * this.end.x,
+      inverse ** 3 * this.start.y +
+        3 * inverse ** 2 * t * this.control1.y +
+        3 * inverse * t ** 2 * this.control2.y +
+        t ** 3 * this.end.y,
+      inverse ** 3 * this.start.z +
+        3 * inverse ** 2 * t * this.control1.z +
+        3 * inverse * t ** 2 * this.control2.z +
+        t ** 3 * this.end.z,
+    );
+  }
+}
+
+function createFlower(map: FlowerMap): Group {
+  const group = new Group();
+  if (map.sceneOffset) {
+    group.position.z = map.sceneOffset.z;
+  }
+  const scale =
+    map.petals.reduce((sum, petal) => sum + petal.length, 0) /
+    Math.max(1, map.petals.length) /
+    230;
+  group.add(createStem(map));
+  const head = new Group();
+  head.position.copy(worldPoint(map.center, map.depth * 0.08));
+  head.rotation.order = "YXZ";
+  head.rotation.x = -0.18 + Math.sin(map.seed * 0.17) * 0.1;
+  head.rotation.y = Math.cos(map.seed * 0.11) * 0.18;
+  head.rotation.z = Math.sin(map.seed * 0.07) * 0.08;
+  for (const petal of map.petals) {
+    head.add(createPetal(petal, map));
+  }
+  const centerMaterial = new MeshStandardMaterial({
+    color: new Color("#5b260d"),
+    emissive: new Color("#ff8a00"),
+    emissiveIntensity: 0.28,
+    roughness: 0.48,
+  });
+  const centerRadius = 72 * scale * WORLD_SCALE;
+  const center = new Mesh(
+    new SphereGeometry(centerRadius, 24, 16),
+    centerMaterial,
+  );
+  center.scale.set(1, 0.62, 0.78);
+  center.position.set(0, centerRadius * 0.2, 0);
+  head.add(center);
+  for (let index = 0; index < 24; index += 1) {
+    const angle = index * (137.5 * Math.PI / 180);
+    const radius = (20 + (index % 7) * 7) * scale * WORLD_SCALE;
+    const stamen = new Mesh(
+      new SphereGeometry((index % 3 === 0 ? 5 : 3.5) * scale * WORLD_SCALE, 8, 6),
+      new MeshStandardMaterial({
+        color: index % 2 === 0 ? "#fff22d" : "#ff9619",
+        roughness: 0.48,
+      }),
+    );
+    stamen.position.set(
+      Math.cos(angle) * radius,
+      centerRadius * 0.2 + centerRadius * 0.72,
+      Math.sin(angle) * radius * 0.62,
+    );
+    head.add(stamen);
+  }
+  group.add(head);
+  return group;
+}
+
+export class ThreeBouquetRenderer {
+  readonly canvas: HTMLCanvasElement;
+  private readonly renderer: WebGLRenderer;
+  private readonly captureCanvas = document.createElement("canvas");
+  private readonly captureContext: CanvasRenderingContext2D;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(38, 1, 0.1, 100);
+  private readonly bouquet = new Group();
+
+  constructor(map: FlowerMap, size = 768) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = size;
+    this.canvas.height = size;
+    this.captureCanvas.width = size;
+    this.captureCanvas.height = size;
+    const captureContext = this.captureCanvas.getContext("2d");
+    if (!captureContext) {
+      throw new Error("Unable to create the Three.js capture canvas.");
+    }
+    this.captureContext = captureContext;
+    this.renderer = new WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      preserveDrawingBuffer: true,
+    });
+    this.renderer.setSize(size, size, false);
+    this.renderer.setPixelRatio(1);
+    this.scene.background = new Color("#000000");
+    this.scene.add(new AmbientLight(0xffffff, 1.5));
+    const keyLight = new DirectionalLight(0xffffff, 2.8);
+    keyLight.position.set(-4, 5, 8);
+    this.scene.add(keyLight);
+    this.camera.position.set(0, 8, 18);
+    this.camera.lookAt(0, 0, 0);
+    for (const flower of map.bouquet ?? [map]) {
+      this.bouquet.add(createFlower(flower));
+    }
+    this.scene.add(this.bouquet);
+  }
+
+  render(rotation: number): ImageData {
+    this.bouquet.rotation.y = rotation;
+    this.renderer.render(this.scene, this.camera);
+    this.captureContext.drawImage(this.canvas, 0, 0);
+    return this.captureContext.getImageData(
+      0,
+      0,
+      this.canvas.width,
+      this.canvas.height,
+    );
+  }
+
+  dispose(): void {
+    this.renderer.dispose();
+  }
+}

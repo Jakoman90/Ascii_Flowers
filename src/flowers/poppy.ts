@@ -400,7 +400,7 @@ export function createPoppyMap(
     petals,
     animation: preset.animation,
     stem: {
-      start: { x: center.x, y: center.y + 105 },
+      start: { x: center.x, y: center.y + 32 },
       control1: { x: center.x + random.range(-115, 115), y: center.y + random.range(145, 235) },
       control2: { x: end.x + random.range(-125, 125), y: end.y - random.range(160, 280) },
       end,
@@ -442,15 +442,24 @@ function translateMap(
 
 function createBouquetMap(seed: number, preset: FlowerPreset): FlowerMap {
   const layouts = [
-    { x: -220, y: -174, stemX: -30 },
-    { x: -72, y: -238, stemX: -14 },
-    { x: 86, y: -226, stemX: 14 },
-    { x: 222, y: -148, stemX: 30 },
-    { x: -178, y: -48, stemX: -22 },
-    { x: -4, y: -72, stemX: 0 },
-    { x: 174, y: -40, stemX: 22 },
-    { x: -88, y: 58, stemX: -10 },
-    { x: 90, y: 52, stemX: 10 },
+    { x: -292, y: -22, stemX: -30, z: -0.7 },
+    { x: -252, y: -116, stemX: -26, z: 0.4 },
+    { x: -150, y: -178, stemX: -20, z: -0.4 },
+    { x: -18, y: -194, stemX: -10, z: 0.6 },
+    { x: 118, y: -176, stemX: 2, z: -0.2 },
+    { x: 230, y: -112, stemX: 18, z: 0.5 },
+    { x: 286, y: -18, stemX: 30, z: -0.6 },
+    { x: 236, y: 66, stemX: 24, z: 0.3 },
+    { x: 126, y: 112, stemX: 12, z: -0.3 },
+    { x: 0, y: 124, stemX: 0, z: 0.7 },
+    { x: -126, y: 112, stemX: -12, z: -0.2 },
+    { x: -236, y: 66, stemX: -24, z: 0.5 },
+    { x: -136, y: -54, stemX: -14, z: 0.8 },
+    { x: -18, y: -72, stemX: -3, z: -0.5 },
+    { x: 104, y: -48, stemX: 10, z: 0.4 },
+    { x: 132, y: 42, stemX: 14, z: -0.7 },
+    { x: 0, y: 56, stemX: 0, z: 0.2 },
+    { x: -112, y: 42, stemX: -10, z: -0.4 },
   ];
   const flowers = layouts.map((layout, index) =>
     translateMap(
@@ -469,11 +478,16 @@ function createBouquetMap(seed: number, preset: FlowerPreset): FlowerMap {
     flower.stem.control2.x =
       targetX + (flower.stem.end.x - targetX) * 0.18;
     flower.stem.start.x = flower.center.x;
-    flower.stem.start.y = flower.center.y + 78;
+    flower.stem.start.y = flower.center.y + 32;
     flower.stem.end.x = targetX;
     flower.stem.control1.y = Math.max(flower.stem.control1.y, 620);
     flower.stem.control2.y = Math.max(flower.stem.control2.y, 830);
     flower.stem.end.y = 982;
+    flower.sceneOffset = {
+      x: 0,
+      y: 0,
+      z: layouts[index].z,
+    };
   }
   return {
     ...flowers[flowers.length - 1],

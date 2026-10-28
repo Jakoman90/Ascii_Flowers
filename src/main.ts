@@ -1,9 +1,8 @@
-import { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { renderAscii } from "./asciiRenderer.ts";
 import { getFlowerGenerator } from "./flowers/registry.ts";
+import { ThreeBouquetRenderer } from "./threeBouquetRenderer.ts";
 import "./style.css";
 
-const app = new Application();
 const root = document.querySelector<HTMLDivElement>("#app");
 
 if (!root) {
@@ -12,41 +11,38 @@ if (!root) {
 const appRoot = root;
 
 async function main(): Promise<void> {
-  await app.init({
-    background: "#050505",
-    resizeTo: window,
-    antialias: false,
-  });
-  appRoot.appendChild(app.canvas);
-
-  const requestedType = new URLSearchParams(window.location.search).get("flower") ?? "poppy";
+  const requestedType =
+    new URLSearchParams(window.location.search).get("flower") ?? "poppy";
+  const requestedSeed = Number.parseInt(
+    new URLSearchParams(window.location.search).get("seed") ?? "",
+    10,
+  );
+  const seed = Number.isFinite(requestedSeed)
+    ? requestedSeed
+    : Math.floor(Math.random() * 0xffffffff);
   const generator = getFlowerGenerator(requestedType);
-  const flower = generator.createMap(48291);
-  const asciiCanvas = renderAscii(generator.render(flower));
-  const texture = Texture.from(asciiCanvas);
-  texture.source.scaleMode = "nearest";
-  const flowerContainer = new Container();
-  const revealMask = new Graphics();
-  const sprite = new Sprite(texture);
-  sprite.anchor.set(0.5);
-  sprite.mask = revealMask;
-  flowerContainer.addChild(sprite);
-  flowerContainer.addChild(revealMask);
-  app.stage.addChild(flowerContainer);
+  const flower = generator.createMap(seed);
+  const threeRenderer = new ThreeBouquetRenderer(flower);
+  const displayCanvas = document.createElement("canvas");
+  const displayContext = displayCanvas.getContext("2d");
+  if (!displayContext) {
+    throw new Error("Unable to create the ASCII display canvas.");
+  }
+  appRoot.appendChild(displayCanvas);
+
   let zoom = 1;
-  let elapsed = 0;
   const layout = (): void => {
     const fitScale = Math.min(
-      (window.innerWidth * 0.92) / asciiCanvas.width,
-      (window.innerHeight * 0.92) / asciiCanvas.height,
+      (window.innerWidth * 0.92) / displayCanvas.width,
+      (window.innerHeight * 0.92) / displayCanvas.height,
     );
     const scale = Math.min(2, fitScale * zoom);
-    flowerContainer.scale.set(scale);
-    flowerContainer.position.set(window.innerWidth / 2, window.innerHeight / 2);
+    displayCanvas.style.width = `${displayCanvas.width * scale}px`;
+    displayCanvas.style.height = `${displayCanvas.height * scale}px`;
   };
 
   window.addEventListener("resize", layout);
-  app.canvas.addEventListener(
+  displayCanvas.addEventListener(
     "wheel",
     (event) => {
       event.preventDefault();
@@ -55,27 +51,29 @@ async function main(): Promise<void> {
     },
     { passive: false },
   );
-  app.canvas.addEventListener("dblclick", () => {
+  displayCanvas.addEventListener("dblclick", () => {
     zoom = 1;
     layout();
   });
+
+  let elapsed = 0;
+  let previousTime = performance.now();
+  const animate = (time: number): void => {
+    elapsed += (time - previousTime) / 1000;
+    previousTime = time;
+    const renderBuffer = threeRenderer.render(elapsed * 0.18);
+    const asciiCanvas = renderAscii(renderBuffer);
+    if (displayCanvas.width !== asciiCanvas.width || displayCanvas.height !== asciiCanvas.height) {
+      displayCanvas.width = asciiCanvas.width;
+      displayCanvas.height = asciiCanvas.height;
+      layout();
+    }
+    displayContext.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
+    displayContext.drawImage(asciiCanvas, 0, 0);
+    requestAnimationFrame(animate);
+  };
   layout();
-  app.ticker.add((ticker) => {
-    elapsed += ticker.deltaMS / 1000;
-    const progress = Math.max(0, Math.min(1, elapsed / 2.7));
-    const eased = 1 - (1 - progress) ** 3;
-    const bottom = asciiCanvas.height / 2;
-    const top = bottom - asciiCanvas.height * eased;
-    revealMask.clear();
-    revealMask
-      .rect(
-        -asciiCanvas.width / 2,
-        top,
-        asciiCanvas.width,
-        bottom - top,
-      )
-      .fill(0xffffff);
-  });
+  requestAnimationFrame(animate);
 }
 
 void main();
