@@ -106,7 +106,7 @@ function translateMap(
 
 function createLayouts(seed: number, flowerCount: number): BouquetLayout[] {
   const random = new SeededRandom(seed ^ 0x6d2b79f5);
-  const ringCounts = [1, 6, 8, 9];
+  const ringCounts = [1, 5, 7, 7];
   const ringRadii = [0, 118, 208, 286];
   const layouts: BouquetLayout[] = [];
   let created = 0;
@@ -147,7 +147,7 @@ function createLayouts(seed: number, flowerCount: number): BouquetLayout[] {
 export function createBouquetMap(
   seed: number,
   flowerGenerator: FlowerGenerator,
-  flowerCount = 24,
+  flowerCount = 20,
 ): FlowerMap {
   const layouts = createLayouts(seed, flowerCount);
   const flowers = layouts.map((layout, index) =>
@@ -196,7 +196,7 @@ export function createBouquetMap(
 
 export function createBouquetGenerator(
   flowerGenerator: FlowerGenerator,
-  flowerCount = 24,
+  flowerCount = 20,
 ): FlowerGenerator {
   return {
     type: flowerGenerator.type,

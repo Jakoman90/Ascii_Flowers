@@ -19,6 +19,8 @@ import type { FlowerMap, PetalParameters, Point } from "./flowers/types.ts";
 
 const WORLD_SCALE = 0.01;
 const BOUQUET_BASE_HEIGHT = -4.2;
+const BOUQUET_CENTER_X = 500;
+const BOUQUET_CENTER_Y = 425;
 
 function worldPoint(point: Point, z: number): Vector3 {
   return new Vector3(
@@ -201,9 +203,17 @@ function createFlower(map: FlowerMap, isBouquet: boolean): Group {
       : worldPoint(map.center, map.depth * 0.08),
   );
   head.rotation.order = "YXZ";
+  const radialX = map.center.x - BOUQUET_CENTER_X;
+  const radialZ = map.center.y - BOUQUET_CENTER_Y;
+  const radialDistance = Math.hypot(radialX, radialZ);
+  const outwardTilt = isBouquet
+    ? Math.min(0.42, (radialDistance / 286) * 0.42)
+    : 0;
   head.rotation.x = -0.18 + Math.sin(map.seed * 0.17) * 0.1;
   head.rotation.y = Math.cos(map.seed * 0.11) * 0.18;
   head.rotation.z = Math.sin(map.seed * 0.07) * 0.08;
+  head.rotation.x += radialZ / Math.max(radialDistance, 1) * outwardTilt;
+  head.rotation.z -= radialX / Math.max(radialDistance, 1) * outwardTilt;
   for (const petal of map.petals) {
     head.add(createPetal(petal, map));
   }
