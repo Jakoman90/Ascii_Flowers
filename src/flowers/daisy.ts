@@ -1,5 +1,6 @@
 import flowerPresets from "./flower-presets.json";
 import { SeededRandom } from "./random.ts";
+import { calculateFlowerBoundingRadius } from "./geometry.ts";
 import type { FlowerGenerator, FlowerMap, FlowerPreset, Point } from "./types.ts";
 
 const SIZE = 1000;
@@ -43,6 +44,7 @@ function createDaisyMap(seed: number): FlowerMap {
       angle,
       length: random.range(185, 215),
       width: random.range(42, 52),
+      visible: true,
       noiseOffset: random.range(0, Math.PI * 2),
       depth: random.range(0.82, 1),
       cup: random.range(
@@ -62,6 +64,7 @@ function createDaisyMap(seed: number): FlowerMap {
     type: "daisy",
     seed,
     center,
+    boundingRadius: calculateFlowerBoundingRadius(center, petals),
     hue: random.range(hueRange[0], hueRange[1]),
     saturation: 1,
     depth: 0,
@@ -130,6 +133,9 @@ function renderDaisy(map: FlowerMap, size = SIZE): ImageData {
   );
   context.stroke();
   for (const petal of map.petals) {
+    if (petal.visible === false) {
+      continue;
+    }
     drawDaisyPetal(context, petal.center, petal.angle, petal.length, petal.width, map.hue);
   }
   context.fillStyle = "#d49a24";

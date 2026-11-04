@@ -1,4 +1,11 @@
 import { SeededRandom } from "./random.ts";
+import { Sphere } from "three";
+import {
+  calculateBoxOverlapRatio,
+  calculatePetalBounds,
+  isPetalBaseCollision,
+  updateFlowerBoundingRadius,
+} from "./geometry.ts";
 import type { FlowerGenerator, FlowerMap, FlowerRenderLayer, Point } from "./types.ts";
 
 interface BouquetLayout {
@@ -87,6 +94,7 @@ function translateMap(
   return {
     ...map,
     center: translatePoint(map.center),
+    boundingRadius: map.boundingRadius * scale,
     depth,
     petals: map.petals.map((petal) => ({
       ...petal,
@@ -102,6 +110,84 @@ function translateMap(
       end: translatePoint(map.stem.end),
     },
   };
+}
+
+function reduceOverlappingPetals(flowers: FlowerMap[]): void {
+  const flowerBounds = flowers.map((flower) => {
+    const bounds = new Sphere();
+    bounds.center.set(flower.center.x, 0, flower.center.y);
+    bounds.radius = flower.boundingRadius;
+    return bounds;
+  });
+
+  for (let currentIndex = 1; currentIndex < flowers.length; currentIndex += 1) {
+    const currentFlower = flowers[currentIndex];
+    let hiddenPetals = 0;
+    for (let previousIndex = 0; previousIndex < currentIndex; previousIndex += 1) {
+      const currentBounds = flowerBounds[currentIndex];
+      const previousBounds = flowerBounds[previousIndex];
+      if (
+        currentBounds.center.distanceTo(previousBounds.center) >=
+        currentBounds.radius + previousBounds.radius
+      ) {
+        continue;
+      }
+
+      const previousFlower = flowers[previousIndex];
+      for (const petal of currentFlower.petals) {
+        if (petal.visible === false) {
+          continue;
+        }
+        let reduction = 1;
+        const currentPetalBounds = calculatePetalBounds(petal);
+        for (const previousPetal of previousFlower.petals) {
+          if (previousPetal.visible === false) {
+            continue;
+          }
+          const previousBounds = calculatePetalBounds(previousPetal);
+          const overlapRatio = calculateBoxOverlapRatio(
+            currentPetalBounds,
+            previousBounds,
+          );
+          if (overlapRatio > 0.18) {
+            const direction = {
+              x: petal.center.x - previousPetal.center.x,
+              y: petal.center.y - previousPetal.center.y,
+            };
+            const currentBaseCollision = isPetalBaseCollision(
+              petal,
+              direction,
+            );
+            const previousBaseCollision = isPetalBaseCollision(
+              previousPetal,
+              { x: -direction.x, y: -direction.y },
+            );
+            if (
+              hiddenPetals === 0 &&
+              overlapRatio > 0.52 &&
+              (currentBaseCollision || previousBaseCollision)
+            ) {
+              petal.visible = false;
+              hiddenPetals += 1;
+              updateFlowerBoundingRadius(currentFlower);
+              currentBounds.radius = currentFlower.boundingRadius;
+              break;
+            }
+            reduction = Math.min(reduction, 0.94);
+          }
+        }
+        if (petal.visible === false) {
+          continue;
+        }
+        if (reduction < 1) {
+          petal.length *= reduction;
+          petal.width *= reduction;
+          updateFlowerBoundingRadius(currentFlower);
+          currentBounds.radius = currentFlower.boundingRadius;
+        }
+      }
+    }
+  }
 }
 
 function createLayouts(seed: number, flowerCount: number): BouquetLayout[] {
@@ -158,6 +244,7 @@ export function createBouquetMap(
       0.64,
     ),
   );
+  reduceOverlappingPetals(flowers);
   const stemBaseX = 500;
 
   for (const [index, flower] of flowers.entries()) {

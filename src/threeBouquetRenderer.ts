@@ -215,6 +215,9 @@ function createFlower(map: FlowerMap, isBouquet: boolean): Group {
   head.rotation.x += radialZ / Math.max(radialDistance, 1) * outwardTilt;
   head.rotation.z -= radialX / Math.max(radialDistance, 1) * outwardTilt;
   for (const petal of map.petals) {
+    if (petal.visible === false) {
+      continue;
+    }
     head.add(createPetal(petal, map));
   }
   const centerMaterial = new MeshStandardMaterial({

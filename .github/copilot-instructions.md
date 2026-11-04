@@ -17,3 +17,4 @@ Ascii Flowers is a procedural 3D flower generator for the browser, rendering Web
 - When generating complex layouts or avoiding object intersection, **MUST** refer to rules in `.agents/skills/spatial-placement-engine/SKILL.md`.
 - When calculating petal or flower dimensions, **MUST** refer to `.agents/skills/threejs-bounding-volume/SKILL.md`.
 - When structuring the bouquet composition, **MUST** refer to `.agents/skills/botanical-bouquet-architecture/SKILL.md`.
+- When implementing spatial algorithms, placement, or procedural geometry, you **MUST** consult and strictly apply the directives found in the `.agents/skills/ directory.`

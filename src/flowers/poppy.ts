@@ -1,4 +1,5 @@
 import { SeededRandom } from "./random.ts";
+import { calculateFlowerBoundingRadius } from "./geometry.ts";
 import type {
   FlowerMap,
   FlowerRenderLayer,
@@ -379,6 +380,7 @@ export function createPoppyMap(
       angle,
       length: baseLength * random.range(0.95, 1.05),
       width: baseWidth * random.range(0.95, 1.05),
+      visible: true,
       noiseOffset: random.range(0, Math.PI * 2),
       depth: 0.82 + index * 0.06,
       cup: baseCup * random.range(0.95, 1.05),
@@ -394,6 +396,7 @@ export function createPoppyMap(
     type: "poppy",
     seed,
     center,
+    boundingRadius: calculateFlowerBoundingRadius(center, petals),
     hue: color.hue + hue * 0.03,
     saturation: color.saturation,
     depth: 0,
@@ -545,6 +548,9 @@ export function renderPoppy(
   }
   if (layer === "petals" || layer === "all") {
     for (const petal of map.petals) {
+      if (petal.visible === false) {
+        continue;
+      }
       drawPetal(context, petal, map.hue, map.saturation);
     }
   }

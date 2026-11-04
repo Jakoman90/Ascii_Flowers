@@ -8,6 +8,7 @@ export interface PetalParameters {
   angle: number;
   length: number;
   width: number;
+  visible?: boolean;
   noiseOffset: number;
   depth: number;
   cup: number;
@@ -29,6 +30,7 @@ export interface FlowerMap {
   type: string;
   seed: number;
   center: Point;
+  boundingRadius: number;
   hue: number;
   saturation: number;
   depth: number;
