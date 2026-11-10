@@ -1,3 +1,8 @@
+---
+name: threejs-advanced-spatial-math
+description: "Matematica spaziale avanzata, calcolo delle matrici e collisioni in Three.js"
+---
+
 # Three.js Advanced Spatial Math & Collisions Skill
 
 ## Ruolo

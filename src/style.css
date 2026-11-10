@@ -18,9 +18,17 @@ body,
   background: #050505;
   display: grid;
   place-items: center;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+#app:active {
+  cursor: grabbing;
 }
 
 canvas {
   display: block;
-  cursor: zoom-in;
+  user-select: none;
+  pointer-events: none;
 }

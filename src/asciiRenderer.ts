@@ -1,10 +1,10 @@
 
 const ASCII_SCALE = ".:-=+*#%@";
-const DEFAULT_COLUMNS = 220;
-const DEFAULT_ROWS = 165;
-const CELL_WIDTH = 7;
-const CELL_HEIGHT = 11;
-const ROW_ADVANCE = 9;
+const DEFAULT_COLUMNS = 260;
+const DEFAULT_ROWS = 155;
+const CELL_WIDTH = 6.4;
+const CELL_HEIGHT = 10;
+const ROW_ADVANCE = 8.2;
 
 export interface AsciiRenderOptions {
   columns?: number;

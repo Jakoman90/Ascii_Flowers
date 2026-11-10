@@ -1,3 +1,8 @@
+---
+name: spatial-placement-engine
+description: "Algoritmi di Circle Packing e distribuzione spaziale per prevenire compenetrazioni"
+---
+
 # Spatial Placement Engine & Circle Packing Skill
 
 ## Ruolo

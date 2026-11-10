@@ -22,7 +22,7 @@ async function main(): Promise<void> {
     : Math.floor(Math.random() * 0xffffffff);
   const generator = getFlowerGenerator(requestedType);
   const flower = generator.createMap(seed);
-  const threeRenderer = new ThreeBouquetRenderer(flower);
+  const threeRenderer = new ThreeBouquetRenderer(flower, 1024, 768);
   const displayCanvas = document.createElement("canvas");
   const displayContext = displayCanvas.getContext("2d");
   if (!displayContext) {
@@ -30,38 +30,28 @@ async function main(): Promise<void> {
   }
   appRoot.appendChild(displayCanvas);
 
-  let zoom = 1;
+  // Enable interactive mouse/touch orbit & pan controls across the whole window
+  threeRenderer.initControls(appRoot);
+
   const layout = (): void => {
     const fitScale = Math.min(
-      (window.innerWidth * 0.92) / displayCanvas.width,
-      (window.innerHeight * 0.92) / displayCanvas.height,
+      (window.innerWidth * 0.98) / displayCanvas.width,
+      (window.innerHeight * 0.96) / displayCanvas.height,
     );
-    const scale = Math.min(2, fitScale * zoom);
-    displayCanvas.style.width = `${displayCanvas.width * scale}px`;
-    displayCanvas.style.height = `${displayCanvas.height * scale}px`;
+    displayCanvas.style.width = `${displayCanvas.width * fitScale}px`;
+    displayCanvas.style.height = `${displayCanvas.height * fitScale}px`;
   };
 
   window.addEventListener("resize", layout);
-  displayCanvas.addEventListener(
-    "wheel",
-    (event) => {
-      event.preventDefault();
-      zoom = Math.max(0.4, Math.min(2, zoom * (event.deltaY < 0 ? 1.1 : 0.9)));
-      layout();
-    },
-    { passive: false },
-  );
-  displayCanvas.addEventListener("dblclick", () => {
-    zoom = 1;
-    layout();
+  window.addEventListener("dblclick", () => {
+    threeRenderer.resetView();
   });
 
-  let elapsed = 0;
   let previousTime = performance.now();
   const animate = (time: number): void => {
-    elapsed += (time - previousTime) / 1000;
+    const delta = Math.min(0.1, (time - previousTime) / 1000);
     previousTime = time;
-    const renderBuffer = threeRenderer.render(elapsed * 0.18);
+    const renderBuffer = threeRenderer.render(delta * 0.24);
     const asciiCanvas = renderAscii(renderBuffer);
     if (displayCanvas.width !== asciiCanvas.width || displayCanvas.height !== asciiCanvas.height) {
       displayCanvas.width = asciiCanvas.width;

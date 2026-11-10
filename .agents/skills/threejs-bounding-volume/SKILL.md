@@ -1,3 +1,8 @@
+---
+name: threejs-bounding-volume
+description: "Gestione di Bounding Boxes e sfere di collisione per mesh procedurali in Three.js"
+---
+
 # Three.js Bounding Volume Expert Skill
 
 ## Ruolo

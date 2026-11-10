@@ -1,3 +1,8 @@
+---
+name: botanical-bouquet-architecture
+description: "Technical Artist specializzato in botanica procedurale per Three.js"
+---
+
 # Botanical Bouquet Architecture Skill
 
 ## Ruolo
