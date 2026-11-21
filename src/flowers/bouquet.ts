@@ -1,10 +1,25 @@
 import { SeededRandom } from "./random.ts";
 import {
   calculateBoxOverlapRatio,
+  calculateDominantBottomShell,
   calculatePetalBounds,
   updateFlowerBoundingRadius,
 } from "./geometry.ts";
-import type { FlowerGenerator, FlowerMap, FlowerRenderLayer, Point } from "./types.ts";
+import {
+  DIRECTIONAL_CUPPING_STRENGTH,
+  ENABLE_DIRECTIONAL_CUPPING,
+  ENABLE_REPULSION_TILT,
+  ENABLE_SHELL_TUCKING,
+  FLOWER_COUNT,
+  MAX_REACH_RATIO,
+  MAX_TUCK_BEND,
+  PETAL_SCALE,
+  RELAX_PASSES,
+  REPULSION_TILT,
+  SHELL_STEP,
+  TUCK_MARGIN,
+} from "./bouquetConfig.ts";
+import type { FlowerGenerator, FlowerMap, FlowerRenderLayer, PetalParameters, Point } from "./types.ts";
 
 interface BouquetLayout {
   x: number;
@@ -14,6 +29,7 @@ interface BouquetLayout {
   height: number;
   stemBaseX: number;
   stemBaseZ: number;
+  radialShell: 0 | 1 | 2;
 }
 
 function renderBouquet(
@@ -118,43 +134,47 @@ function translateMap(
  * a relaxation pass.
  *
  * Spacing rule:
- * - Center: 1 tall crown flower at the top (height ~2.6)
- * - Intermediate layer: 6 flowers at radius ~198 px with expanded spacing (height ~1.65)
- * - Perimeter skirt: 10 flowers at radius ~350 px (height ~0.50)
+ * - Center: 1 crown flower (height ~1.18)
+ * - Intermediate layer: 6 flowers at radius ~148 px, tight around center (height ~0.92)
+ * - Perimeter skirt: 10 flowers at radius ~272 px (height ~0.52)
  *
- * The strong vertical tiering (delta Y ~ 0.95 - 1.15) ensures that petals on
- * different layers occupy distinct vertical planes, preventing visual and geometric collisions.
+ * Flowers are packed as tightly as possible, relying on the vertical dome tiering
+ * and the mutual petal-shrink pass to handle any residual overlap gracefully.
  */
-function createLayouts(seed: number, flowerCount = 17): BouquetLayout[] {
+function createLayouts(seed: number, flowerCount = FLOWER_COUNT): BouquetLayout[] {
   const random = new SeededRandom(seed ^ 0x6d2b79f5);
-  const MAX_RADIUS = 360;
+  const MAX_RADIUS = 295;
 
-  const pts: { x: number; y: number; tier: number }[] = [{ x: 0, y: 0, tier: 0 }];
+  const pts: { x: number; y: number; tier: number }[] = [
+    { x: 0, y: 0, tier: 0 },
+  ];
   const baseRot = random.range(0, Math.PI * 2);
 
   const remaining = flowerCount - 1;
   const countRing1 = Math.min(6, remaining);
   const countRing2 = Math.max(0, remaining - countRing1);
 
-  // Intermediate layer: expanded radius ~198 px for extra breathing room between flowers
-  const r1 = 198;
+  // Intermediate layer: tight radius ~148 px so petals brush but centers stay clear
+  const r1 = SHELL_STEP;
   for (let i = 0; i < countRing1; i += 1) {
-    const angle = baseRot + (i * Math.PI * 2) / countRing1 + random.range(-0.02, 0.02);
-    const rad = r1 + random.range(-3, 3);
+    const angle = baseRot + (i * Math.PI * 2) / countRing1 + random.range(-0.03, 0.03);
+    const rad = r1 + random.range(-4, 4);
     pts.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad, tier: 1 });
   }
 
-  // Outer perimeter layer: 10 flowers at radius ~350 px
-  const r2 = 350;
+  // Outer perimeter layer: 10 flowers at radius ~272 px
+  const r2 = SHELL_STEP * 2;
   const stagger = countRing2 > 0 ? Math.PI / countRing2 : 0;
   for (let i = 0; i < countRing2; i += 1) {
-    const angle = baseRot + stagger + (i * Math.PI * 2) / countRing2 + random.range(-0.02, 0.02);
-    const rad = r2 + random.range(-3, 3);
+    const angle = baseRot + stagger + (i * Math.PI * 2) / countRing2 + random.range(-0.03, 0.03);
+    const rad = r2 + random.range(-4, 4);
     pts.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad, tier: 2 });
   }
 
-  // Relaxation pass: enforce generous clearance, especially within the intermediate tier
-  for (let iter = 0; iter < 50; iter += 1) {
+  // Relaxation pass: enforce minimum clearance between flower CENTERS (not petals).
+  // 130 px between intermediate flowers; 118 px cross-tier. This keeps buttons
+  // apart while letting petals interleave naturally.
+  for (let iter = 0; iter < RELAX_PASSES; iter += 1) {
     for (let i = 1; i < pts.length; i += 1) {
       let fx = 0;
       let fy = 0;
@@ -163,8 +183,7 @@ function createLayouts(seed: number, flowerCount = 17): BouquetLayout[] {
         const dx = pts[i].x - pts[j].x;
         const dy = pts[i].y - pts[j].y;
         const d = Math.hypot(dx, dy) || 0.1;
-        // Intermediate tier requires 194 px spacing to eliminate petal overlap
-        const reqDist = (pts[i].tier === 1 && pts[j].tier === 1) ? 194 : 176;
+        const reqDist = (pts[i].tier === 1 && pts[j].tier === 1) ? 130 : 118;
         if (d < reqDist) {
           const force = (reqDist - d) / d;
           fx += dx * force * 0.25;
@@ -181,11 +200,29 @@ function createLayouts(seed: number, flowerCount = 17): BouquetLayout[] {
     }
   }
 
-  return pts.map((pt) => {
+  return pts.map((pt, idx) => {
     const posRadius = Math.hypot(pt.x, pt.y);
-    const normR = Math.min(1, posRadius / 365);
-    // Lowered, harmonious dome: center crowns gently at ~1.40, intermediate at ~1.08, edge at ~0.52
-    const domeHeight = 0.88 * (1 - normR ** 1.6) + 0.52;
+    const normR = Math.min(1, posRadius / 300);
+    // Base dome curve
+    const baseDomeHeight = 0.65 * (1 - normR ** 1.4) + 0.52;
+
+    // Solution 1: 3D Staggering (Layering altimetrico alternato)
+    // Adjacent flowers on the same ring alternate in height (+/- 0.14 for intermediate, +/- 0.10 for outer).
+    // This 25-30% corolla height offset allows higher flowers to gracefully overlap lower ones from above.
+    let altOffset = 0;
+    if (pt.tier === 0) {
+      altOffset = 0.10; // Crown sits prominently and gracefully at top
+    } else if (pt.tier === 1) {
+      // 6 intermediate flowers (indices 1..6): alternate +0.14 and -0.14
+      const ringIdx = idx - 1;
+      altOffset = ringIdx % 2 === 0 ? 0.14 : -0.14;
+    } else if (pt.tier === 2) {
+      // 10 outer flowers (indices 7..16): alternate +0.10 and -0.10
+      const ringIdx = idx - 7;
+      altOffset = ringIdx % 2 === 0 ? 0.10 : -0.10;
+    }
+
+    const domeHeight = baseDomeHeight + altOffset;
     const baseAngle = random.range(0, Math.PI * 2);
     const baseRingRadius = random.range(0, 36);
 
@@ -193,71 +230,229 @@ function createLayouts(seed: number, flowerCount = 17): BouquetLayout[] {
       x: pt.x,
       y: pt.y,
       stemX: pt.x * 0.08 + random.range(-6, 6),
-      z: random.range(-0.35, 0.35),
-      height: domeHeight + random.range(-0.03, 0.03),
+      z: 0,
+      height: domeHeight + random.range(-0.02, 0.02),
       stemBaseX: 500 + Math.cos(baseAngle) * baseRingRadius,
       stemBaseZ: 500 + Math.sin(baseAngle) * baseRingRadius,
+      radialShell: (pt.tier === 0 ? 0 : pt.tier) as 0 | 1 | 2,
     };
   });
 }
 
 /**
- * Verifies 3D & 2D petal collisions between flowers in the bouquet.
- * When a strong intersection occurs between two petals, BOTH petals are slightly
- * and symmetrically reduced in size (length and width).
- *
- * This keeps both flowers balanced and natural (neither petal is hidden or stunted),
- * while cleanly alleviating the collision.
+ * Solution 2: Rotazione di fase ("Incastro a ingranaggio" / Gear-meshing).
+ * Evaluates candidate roll angles for each flower in the bouquet to ensure
+ * its petal lobes naturally nest into the valleys between adjacent flowers,
+ * rather than colliding tip-to-tip.
  */
-function reduceMutualPetalCollisions(flowers: FlowerMap[]): void {
-  for (let i = 0; i < flowers.length; i += 1) {
-    const flowerA = flowers[i];
-    const heightA = flowerA.sceneOffset?.y ?? 0;
+function calculateGearMeshRollAngles(
+  layouts: BouquetLayout[],
+  flowers: FlowerMap[],
+): number[] {
+  const rollAngles: number[] = new Array(layouts.length).fill(0);
 
-    for (let j = i + 1; j < flowers.length; j += 1) {
-      const flowerB = flowers[j];
-      const heightB = flowerB.sceneOffset?.y ?? 0;
+  for (let i = 0; i < layouts.length; i += 1) {
+    if (layouts[i].x === 0 && layouts[i].y === 0) {
+      rollAngles[i] = 0;
+      continue;
+    }
 
-      // Vertical separation in bouquet pixel units (WORLD_SCALE = 0.01)
-      const deltaHeightPx = Math.abs(heightA - heightB) * 100;
-      // If the flowers are in substantially different vertical tiers, their petals
-      // pass above/below each other in 3D without colliding.
-      if (deltaHeightPx > 40) {
-        continue;
+    // Identify nearby neighbor flowers
+    const neighbors: { angle: number; dist: number }[] = [];
+    for (let j = 0; j < layouts.length; j += 1) {
+      if (i === j) continue;
+      const dx = layouts[j].x - layouts[i].x;
+      const dy = layouts[j].y - layouts[i].y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 235) {
+        neighbors.push({
+          angle: Math.atan2(dy, dx),
+          dist,
+        });
+      }
+    }
+
+    if (neighbors.length === 0) {
+      rollAngles[i] = 0;
+      continue;
+    }
+
+    const petals = flowers[i].petals;
+    let bestAngle = 0;
+    let maxClearance = -Number.MAX_VALUE;
+
+    // Sample candidate roll rotations within one petal period [0, 60 deg) at 5 deg steps
+    for (let step = 0; step < 12; step += 1) {
+      const candidateRoll = (step * Math.PI) / 36;
+      let totalClearance = 0;
+
+      for (const neighbor of neighbors) {
+        const weight = 1 / Math.max(neighbor.dist, 30);
+        let minDiff = Math.PI;
+
+        for (const petal of petals) {
+          const petalWorldAngle =
+            -(candidateRoll + petal.angle) % (Math.PI * 2);
+          let diff = Math.abs(petalWorldAngle - neighbor.angle);
+          if (diff > Math.PI) diff = Math.PI * 2 - diff;
+          if (diff < minDiff) minDiff = diff;
+        }
+
+        // We want petals pointing away from the neighbor vector (towards pi/6 = valleys)
+        totalClearance += minDiff * weight;
       }
 
-      // Broad-phase: check XZ distance against combined bounding radii
-      const distXZ = Math.hypot(
-        flowerA.center.x - flowerB.center.x,
-        flowerA.center.y - flowerB.center.y,
+      if (totalClearance > maxClearance) {
+        maxClearance = totalClearance;
+        bestAngle = candidateRoll;
+      }
+    }
+
+    rollAngles[i] = bestAngle;
+  }
+
+  return rollAngles;
+}
+
+/**
+ * Solution 3: Chiusura a calice (Cupping) e curvatura adattiva.
+ * When two petals on similar elevations collide, instead of artificially shrinking
+ * their length (which stunts the flower), we increase their vertical cupping and curling.
+ * This naturally contracts their horizontal bounding profile while preserving full
+ * visual surface area and organic petal richness.
+ */
+function adaptPetalsToCollisions(flowers: FlowerMap[]): void {
+  const dominanceOrder = flowers
+    .map((flower, index) => ({ flower, index }))
+    .sort((first, second) => {
+      const firstHeight = first.flower.sceneOffset?.y ?? 0;
+      const secondHeight = second.flower.sceneOffset?.y ?? 0;
+      if (secondHeight !== firstHeight) {
+        return secondHeight - firstHeight;
+      }
+      const firstRadius = Math.hypot(
+        first.flower.center.x - 500,
+        first.flower.center.y - 500,
       );
-      if (distXZ >= flowerA.boundingRadius + flowerB.boundingRadius) {
+      const secondRadius = Math.hypot(
+        second.flower.center.x - 500,
+        second.flower.center.y - 500,
+      );
+      return firstRadius - secondRadius;
+    });
+
+  for (let dominantPosition = 0; dominantPosition < dominanceOrder.length; dominantPosition += 1) {
+    const dominant = dominanceOrder[dominantPosition].flower;
+    const dominantHeight = dominant.sceneOffset?.y ?? 0;
+    const dominantShell = dominant.sceneOffset?.radialShell ?? 0;
+
+    for (let nonDominantPosition = dominantPosition + 1; nonDominantPosition < dominanceOrder.length; nonDominantPosition += 1) {
+      const nonDominant = dominanceOrder[nonDominantPosition].flower;
+      const nonDominantHeight = nonDominant.sceneOffset?.y ?? 0;
+      const nonDominantShell = nonDominant.sceneOffset?.radialShell ?? 0;
+
+      const centerDistance = Math.hypot(
+        dominant.center.x - nonDominant.center.x,
+        dominant.center.y - nonDominant.center.y,
+      );
+      if (
+        centerDistance >=
+        dominant.boundingRadius + nonDominant.boundingRadius
+      ) {
         continue;
       }
 
-      // Narrow-phase: check individual petal bounding boxes
-      for (const petalA of flowerA.petals) {
-        if (petalA.visible === false) continue;
-        const boundsA = calculatePetalBounds(petalA);
+      const heightDifference = dominantHeight - nonDominantHeight;
+      const radialShellDifference = Math.abs(
+        dominantShell - nonDominantShell,
+      );
 
-        for (const petalB of flowerB.petals) {
-          if (petalB.visible === false) continue;
-          const boundsB = calculatePetalBounds(petalB);
+      for (const petal of nonDominant.petals) {
+        if (petal.visible === false) {
+          continue;
+        }
+        const petalBounds = calculatePetalBounds(petal);
+        let closestOverlap = 0;
 
-          const overlap = calculateBoxOverlapRatio(boundsA, boundsB);
-          // If there is a strong collision, slightly reduce BOTH petals
-          if (overlap > 0.16) {
-            const shrink = Math.max(0.88, 1 - overlap * 0.16);
-            petalA.length *= shrink;
-            petalA.width *= shrink;
-            petalB.length *= shrink;
-            petalB.width *= shrink;
+        for (const dominantPetal of dominant.petals) {
+          if (dominantPetal.visible === false) {
+            continue;
+          }
+          const dominantBounds = calculatePetalBounds(dominantPetal);
+          closestOverlap = Math.max(
+            closestOverlap,
+            calculateBoxOverlapRatio(petalBounds, dominantBounds),
+          );
+        }
+
+        if (closestOverlap <= 0.16) {
+          continue;
+        }
+
+        if (
+          heightDifference >= TUCK_MARGIN ||
+          radialShellDifference >= 1
+        ) {
+          const radialDistance = Math.hypot(
+            petal.center.x - dominant.center.x,
+            petal.center.y - dominant.center.y,
+          );
+          const corollaRadius = dominant.boundingRadius;
+          const shellLimit = calculateDominantBottomShell(
+            dominantHeight,
+            radialDistance,
+            corollaRadius,
+          );
+          const shellPressure = Math.max(
+            0,
+            nonDominantHeight - shellLimit,
+          );
+          if (ENABLE_SHELL_TUCKING) {
+            petal.tuckBend = Math.min(
+              MAX_TUCK_BEND,
+              Math.max(
+                petal.tuckBend ?? 0,
+                closestOverlap * (0.7 + Math.min(0.3, shellPressure)),
+              ),
+            );
+          }
+        } else {
+          const direction = Math.atan2(
+            dominant.center.y - nonDominant.center.y,
+            dominant.center.x - nonDominant.center.x,
+          );
+          const roll = nonDominant.sceneOffset?.rollAngle ?? 0;
+          const petalFacingNeighbor =
+            Math.cos(-(petal.angle + roll) - direction) > 0.35;
+
+          if (petalFacingNeighbor && ENABLE_DIRECTIONAL_CUPPING) {
+            const outwardDirection = Math.atan2(
+              nonDominant.center.y - 500,
+              nonDominant.center.x - 500,
+            );
+            const petalFacingOutward =
+              Math.cos(-(petal.angle + roll) - outwardDirection) > 0.35;
+            if (
+              nonDominantShell === 2 &&
+              petalFacingOutward
+            ) {
+              petal.cup = Math.min(
+                1.85,
+                petal.cup +
+                  closestOverlap *
+                    DIRECTIONAL_CUPPING_STRENGTH,
+              );
+              petal.curl = Math.min(
+                1.65,
+                petal.curl + closestOverlap * 0.14,
+              );
+            }
+
           }
         }
       }
 
-      updateFlowerBoundingRadius(flowerA);
-      updateFlowerBoundingRadius(flowerB);
+      updateFlowerBoundingRadius(nonDominant);
     }
   }
 }
@@ -265,7 +460,7 @@ function reduceMutualPetalCollisions(flowers: FlowerMap[]): void {
 export function createBouquetMap(
   seed: number,
   flowerGenerator: FlowerGenerator,
-  flowerCount = 17,
+  flowerCount = FLOWER_COUNT,
 ): FlowerMap {
   const layouts = createLayouts(seed, flowerCount);
   const flowers = layouts.map((layout, index) =>
@@ -273,10 +468,13 @@ export function createBouquetMap(
       flowerGenerator.createMap(seed + (index + 1) * 7919),
       layout,
       index,
-      0.64,
+      PETAL_SCALE,
     ),
   );
   const stemBaseX = 500;
+
+  // Calculate gear-meshing roll angles for each flower
+  const rollAngles = calculateGearMeshRollAngles(layouts, flowers);
 
   for (const [index, flower] of flowers.entries()) {
     const layout = layouts[index];
@@ -291,17 +489,42 @@ export function createBouquetMap(
     flower.stem.control1.y = Math.max(flower.stem.control1.y, 620);
     flower.stem.control2.y = Math.max(flower.stem.control2.y, 830);
     flower.stem.end.y = 982;
+    let repulsionX = 0;
+    let repulsionZ = 0;
+    for (let neighborIndex = 0; neighborIndex < flowers.length; neighborIndex += 1) {
+      if (neighborIndex === index) {
+        continue;
+      }
+      const neighbor = flowers[neighborIndex];
+      const dx = flower.center.x - neighbor.center.x;
+      const dz = flower.center.y - neighbor.center.y;
+      const distance = Math.hypot(dx, dz);
+      if (distance > 1 && distance < 260) {
+        const weight = 1 / Math.max(distance, 30);
+        repulsionX += dx * weight;
+        repulsionZ += dz * weight;
+      }
+    }
+    const repulsionLength = Math.hypot(repulsionX, repulsionZ);
+    if (repulsionLength > 0) {
+      repulsionX /= repulsionLength;
+      repulsionZ /= repulsionLength;
+    }
     flower.sceneOffset = {
       x: 0,
       y: layout.height,
       z: layout.z,
       stemBaseX: layout.stemBaseX,
       stemBaseZ: layout.stemBaseZ,
+      rollAngle: rollAngles[index],
+      repulsionX,
+      repulsionZ,
+      radialShell: layout.radialShell,
     };
   }
 
-  // Mutually shrink any petals that still strongly collide after layout
-  reduceMutualPetalCollisions(flowers);
+  // Organically cup colliding petals rather than stunting them
+  adaptPetalsToCollisions(flowers);
 
   const representative = flowers[flowers.length - 1];
   if (!representative) {
@@ -317,7 +540,7 @@ export function createBouquetMap(
 
 export function createBouquetGenerator(
   flowerGenerator: FlowerGenerator,
-  flowerCount = 17,
+  flowerCount = FLOWER_COUNT,
 ): FlowerGenerator {
   return {
     type: flowerGenerator.type,

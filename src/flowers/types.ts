@@ -9,6 +9,7 @@ export interface PetalParameters {
   length: number;
   width: number;
   visible?: boolean;
+  tuckBend?: number;
   noiseOffset: number;
   depth: number;
   cup: number;
@@ -44,6 +45,10 @@ export interface FlowerMap {
     z: number;
     stemBaseX?: number;
     stemBaseZ?: number;
+    rollAngle?: number;
+    repulsionX?: number;
+    repulsionZ?: number;
+    radialShell?: 0 | 1 | 2;
   };
 }
 

@@ -4,6 +4,7 @@ import {
   Curve,
   DirectionalLight,
   BufferGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
@@ -16,6 +17,11 @@ import {
   WebGLRenderer,
 } from "three";
 import type { FlowerMap, PetalParameters, Point } from "./flowers/types.ts";
+import {
+  ENABLE_REPULSION_TILT,
+  MAX_OUTWARD_TILT,
+  REPULSION_TILT,
+} from "./flowers/bouquetConfig.ts";
 
 const WORLD_SCALE = 0.01;
 const BOUQUET_BASE_HEIGHT = -4.2;
@@ -34,21 +40,24 @@ function flowerColor(map: FlowerMap, lightness: number): Color {
   return new Color().setHSL(map.hue, Math.min(1, map.saturation), lightness);
 }
 
-function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
-  const material = new MeshStandardMaterial({
-    color: flowerColor(map, 0.5 + petal.depth * 0.24),
-    roughness: 0.58,
-    metalness: 0,
-    side: 2,
-  });
+function smoothstep(value: number): number {
+  return value * value * (3 - 2 * value);
+}
+
+function computePetalVertices(petal: PetalParameters): Float32Array {
   const radialSegments = 18;
   const acrossSegments = 8;
-  const vertices: number[] = [];
-  const indices: number[] = [];
   const length = petal.length * WORLD_SCALE;
   const width = petal.width * WORLD_SCALE;
   const flowerScale = petal.length / 230;
   const baseDrop = -92 * flowerScale * WORLD_SCALE * 0.48;
+  const spines: Vector3[] = [];
+  const rowWidths: number[] = [];
+  const rowSpines: Vector3[] = [];
+  let previousSpine = new Vector3();
+  let previousBase = new Vector3();
+  const bend = petal.tuckBend ?? 0;
+
   for (let radialIndex = 0; radialIndex <= radialSegments; radialIndex += 1) {
     const axial = radialIndex / radialSegments;
     const edgeNoise =
@@ -62,7 +71,7 @@ function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
       (0.72 + 0.28 * axial);
     const coneRise =
       (0.08 + 1.05 * petal.cup) *
-      (axial ** 1.5) *
+      axial ** 1.5 *
       WORLD_SCALE *
       100;
     const bowlRise =
@@ -70,8 +79,45 @@ function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
       (0.22 + 0.16 * petal.curl) *
       WORLD_SCALE *
       55;
+    const tipDroop =
+      axial > 0.75
+        ? Math.sin(((axial - 0.75) / 0.25) * Math.PI * 0.5) ** 1.8 *
+          WORLD_SCALE *
+          34
+        : 0;
+    const base = new Vector3(
+      length * axial,
+      baseDrop + coneRise + bowlRise - tipDroop,
+      0,
+    );
+    if (radialIndex === 0) {
+      previousBase.copy(base);
+      previousSpine.copy(base);
+    } else {
+      const segment = base.clone().sub(previousBase);
+      const beta = bend * smoothstep(axial);
+      const cosine = Math.cos(-beta);
+      const sine = Math.sin(-beta);
+      const rotatedX = segment.x * cosine - segment.y * sine;
+      const rotatedY = segment.x * sine + segment.y * cosine;
+      previousSpine.add(new Vector3(rotatedX, rotatedY, 0));
+      previousBase.copy(base);
+    }
+    rowSpines.push(previousSpine.clone());
+    rowWidths.push(halfWidth);
+    spines.push(base);
+  }
+
+  const vertices: number[] = [];
+  for (let radialIndex = 0; radialIndex <= radialSegments; radialIndex += 1) {
+    const axial = radialIndex / radialSegments;
+    const spine = rowSpines[radialIndex];
+    const beta = bend * smoothstep(axial);
+    const sine = Math.sin(beta);
+    const cosine = Math.cos(beta);
+    const halfWidth = rowWidths[radialIndex];
     for (let acrossIndex = 0; acrossIndex <= acrossSegments; acrossIndex += 1) {
-      const across = acrossIndex / acrossSegments * 2 - 1;
+      const across = (acrossIndex / acrossSegments) * 2 - 1;
       const fold =
         Math.sin(axial * Math.PI * 3 + petal.noiseOffset) *
         Math.sin((across + 1) * Math.PI * 2) *
@@ -83,13 +129,51 @@ function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
         (0.06 + 0.24 * axial) *
         WORLD_SCALE *
         45;
+      const localY = spine.y + fold + edgeLift;
+      const deltaY = localY - spines[radialIndex].y;
       vertices.push(
-        length * axial,
-        baseDrop + coneRise + bowlRise + edgeLift + fold,
+        spine.x + deltaY * sine,
+        spine.y + deltaY * cosine,
         halfWidth * across,
       );
     }
   }
+  return new Float32Array(vertices);
+}
+
+function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
+  const baseColor = flowerColor(map, 0.48 + petal.depth * 0.22);
+  const material = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.52,
+    metalness: 0.02,
+    side: DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  });
+  const radialSegments = 18;
+  const acrossSegments = 8;
+  const vertices = computePetalVertices(petal);
+  const colors: number[] = [];
+  const indices: number[] = [];
+  for (let radialIndex = 0; radialIndex <= radialSegments; radialIndex += 1) {
+    const axial = radialIndex / radialSegments;
+    for (let acrossIndex = 0; acrossIndex <= acrossSegments; acrossIndex += 1) {
+      const across = (acrossIndex / acrossSegments) * 2 - 1;
+      // Shading gradient: deeper at the base, luminous and highlighted at the rim
+      // This visually separates overlapping layers clearly instead of showing dark seams
+      const radialLum = 0.82 + 0.26 * (axial ** 1.3);
+      const edgeLum = 1 + (Math.abs(across) ** 2.2) * 0.18;
+      const factor = Math.min(1.4, radialLum * edgeLum);
+      colors.push(
+        Math.min(1, baseColor.r * factor),
+        Math.min(1, baseColor.g * factor),
+        Math.min(1, baseColor.b * factor),
+      );
+    }
+  }
+
   for (let radialIndex = 0; radialIndex < radialSegments; radialIndex += 1) {
     for (let acrossIndex = 0; acrossIndex < acrossSegments; acrossIndex += 1) {
       const row = acrossSegments + 1;
@@ -98,9 +182,13 @@ function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
       indices.push(current, next, current + 1, next, next + 1, current + 1);
     }
   }
+
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, material);
   mesh.position.set(0, 0, 0);
@@ -113,7 +201,8 @@ function createPetal(petal: PetalParameters, map: FlowerMap): Mesh {
 function createStem(map: FlowerMap, isBouquet: boolean): Mesh {
   const { stem } = map;
   const bouquetPoint = (point: Point): Vector3 => {
-    const headHeight = 0.8 + (map.sceneOffset?.y ?? 0);
+    // Start stem 0.20 units below head receptacle to prevent clipping through petals
+    const headHeight = 0.8 + (map.sceneOffset?.y ?? 0) - (isBouquet ? 0.20 : 0);
     const stemProgress = Math.max(
       0,
       Math.min(
@@ -202,23 +291,32 @@ function createFlower(map: FlowerMap, isBouquet: boolean): Group {
         )
       : worldPoint(map.center, map.depth * 0.08),
   );
-  head.rotation.order = "YXZ";
+  head.rotation.order = "XZY";
   const radialX = map.center.x - BOUQUET_CENTER_X;
   const radialZ = map.center.y - BOUQUET_CENTER_Y;
   const radialDistance = Math.hypot(radialX, radialZ);
-  const outwardTilt = isBouquet
-    ? Math.min(0.52, (radialDistance / 360) * 0.52)
-    : 0;
-  head.rotation.x = -0.18 + Math.sin(map.seed * 0.17) * 0.1;
-  head.rotation.y = Math.cos(map.seed * 0.11) * 0.18;
-  head.rotation.z = Math.sin(map.seed * 0.07) * 0.08;
-  head.rotation.x += radialZ / Math.max(radialDistance, 1) * outwardTilt;
-  head.rotation.z -= radialX / Math.max(radialDistance, 1) * outwardTilt;
+
+  // Solution 3: Tilt lungo la normale della cupola
+  // Outer flowers flare outwards up to ~0.72 rad (~41 deg), pointing away from center.
+  const normDist = Math.min(1, radialDistance / 285);
+  const outwardTilt = isBouquet ? normDist ** 1.1 * MAX_OUTWARD_TILT : 0;
+
+  head.rotation.x = radialZ / Math.max(radialDistance, 1) * outwardTilt;
+  // Solution 2: Apply calculated gear-mesh roll angle
+  head.rotation.y = map.sceneOffset?.rollAngle ?? Math.cos(map.seed * 0.11) * 0.18;
+  head.rotation.z = -radialX / Math.max(radialDistance, 1) * outwardTilt;
+  if (isBouquet && ENABLE_REPULSION_TILT) {
+    const repulsionX = map.sceneOffset?.repulsionX ?? 0;
+    const repulsionZ = map.sceneOffset?.repulsionZ ?? 0;
+    head.rotation.x += repulsionZ * REPULSION_TILT;
+    head.rotation.z -= repulsionX * REPULSION_TILT;
+  }
   for (const petal of map.petals) {
     if (petal.visible === false) {
       continue;
     }
-    head.add(createPetal(petal, map));
+    const petalMesh = createPetal(petal, map);
+    head.add(petalMesh);
   }
   const centerMaterial = new MeshStandardMaterial({
     color: new Color("#5b260d"),
@@ -265,7 +363,7 @@ export class ThreeBouquetRenderer {
   private readonly bouquet = new Group();
 
   // Camera side view parameters
-  cameraDistance = 20.5;
+  cameraDistance = 17.5;
   cameraElevation = 0.40; // ~23° side angle showing full side profile of the dome
   cameraTargetY = 0.7;
   bouquetRotation = 0;
@@ -289,10 +387,14 @@ export class ThreeBouquetRenderer {
     this.renderer.setSize(width, height, false);
     this.renderer.setPixelRatio(1);
     this.scene.background = new Color("#000000");
-    this.scene.add(new AmbientLight(0xffffff, 1.5));
-    const keyLight = new DirectionalLight(0xffffff, 2.8);
+    this.scene.add(new AmbientLight(0xffffff, 1.6));
+    const keyLight = new DirectionalLight(0xffffff, 2.5);
     keyLight.position.set(-4, 12, 14);
     this.scene.add(keyLight);
+    // Fill light from opposite angle to illuminate shaded petal facets and soften dark seams
+    const fillLight = new DirectionalLight(0xffeedd, 1.2);
+    fillLight.position.set(8, 8, -10);
+    this.scene.add(fillLight);
     this.camera = new PerspectiveCamera(38, width / height, 0.1, 100);
     this.updateCamera();
 
@@ -311,7 +413,7 @@ export class ThreeBouquetRenderer {
   }
 
   resetView(): void {
-    this.cameraDistance = 20.5;
+    this.cameraDistance = 17.5;
     this.cameraElevation = 0.40;
     this.cameraTargetY = 0.7;
     this.updateCamera();

@@ -1,5 +1,19 @@
 import type { FlowerMap, PetalParameters, Point } from "./types.ts";
 import { Box3, Vector3 } from "three";
+import { TUCK_MARGIN } from "./bouquetConfig.ts";
+
+export function calculateDominantBottomShell(
+  dominantHeight: number,
+  radialDistance: number,
+  corollaRadius: number,
+): number {
+  const normalizedRadius = Math.max(
+    0,
+    Math.min(1, radialDistance / Math.max(corollaRadius, 1)),
+  );
+  const reverseCup = (1 - normalizedRadius) ** 1.55;
+  return dominantHeight - TUCK_MARGIN - reverseCup * 0.18;
+}
 
 export function calculatePetalBoundingRadius(petal: PetalParameters): number {
   const maximumAxialExtent =
