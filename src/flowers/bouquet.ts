@@ -6,7 +6,9 @@ import {
   updateFlowerBoundingRadius,
 } from "./geometry.ts";
 import {
+  BOUQUET_PRESETS,
   DIRECTIONAL_CUPPING_STRENGTH,
+  ENABLE_GEAR_MESHING,
   ENABLE_DIRECTIONAL_CUPPING,
   ENABLE_REPULSION_TILT,
   ENABLE_SHELL_TUCKING,
@@ -17,8 +19,10 @@ import {
   RELAX_PASSES,
   REPULSION_TILT,
   SHELL_STEP,
+  SELECTED_BOUQUET_PRESET,
   TUCK_MARGIN,
 } from "./bouquetConfig.ts";
+import type { BouquetPreset } from "./bouquetConfig.ts";
 import type { FlowerGenerator, FlowerMap, FlowerRenderLayer, PetalParameters, Point } from "./types.ts";
 
 interface BouquetLayout {
@@ -461,8 +465,16 @@ export function createBouquetMap(
   seed: number,
   flowerGenerator: FlowerGenerator,
   flowerCount = FLOWER_COUNT,
+  tuningOverride?: Partial<BouquetPreset>,
 ): FlowerMap {
-  const layouts = createLayouts(seed, flowerCount);
+  const activePreset = BOUQUET_PRESETS[SELECTED_BOUQUET_PRESET];
+  const tuning: BouquetPreset = { ...activePreset, ...tuningOverride };
+  const layouts = createLayouts(seed, flowerCount).map((layout) => ({
+    ...layout,
+    x: layout.x * tuning.distanceMultiplier,
+    y: layout.y * tuning.distanceMultiplier,
+    stemX: layout.stemX * tuning.distanceMultiplier,
+  }));
   const flowers = layouts.map((layout, index) =>
     translateMap(
       flowerGenerator.createMap(seed + (index + 1) * 7919),
@@ -474,7 +486,9 @@ export function createBouquetMap(
   const stemBaseX = 500;
 
   // Calculate gear-meshing roll angles for each flower
-  const rollAngles = calculateGearMeshRollAngles(layouts, flowers);
+  const rollAngles = tuning.gearMeshing && ENABLE_GEAR_MESHING
+    ? calculateGearMeshRollAngles(layouts, flowers)
+    : new Array<number>(flowers.length).fill(0);
 
   for (const [index, flower] of flowers.entries()) {
     const layout = layouts[index];
@@ -489,6 +503,14 @@ export function createBouquetMap(
     flower.stem.control1.y = Math.max(flower.stem.control1.y, 620);
     flower.stem.control2.y = Math.max(flower.stem.control2.y, 830);
     flower.stem.end.y = 982;
+    const flowerSeed = flower.seed ?? (seed + index * 7919);
+    const flowerRandom = new SeededRandom(flowerSeed ^ 0x4f7b2319);
+    const flowerClosure =
+      tuning.closure *
+      (1 + flowerRandom.range(-tuning.closureVariation, tuning.closureVariation));
+    for (const petal of flower.petals) {
+      petal.corollaClosure = flowerClosure;
+    }
     let repulsionX = 0;
     let repulsionZ = 0;
     for (let neighborIndex = 0; neighborIndex < flowers.length; neighborIndex += 1) {
@@ -519,6 +541,7 @@ export function createBouquetMap(
       rollAngle: rollAngles[index],
       repulsionX,
       repulsionZ,
+      tiltScale: tuning.tiltScale,
       radialShell: layout.radialShell,
     };
   }

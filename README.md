@@ -41,44 +41,16 @@ npm.cmd run build
 La pipeline condivisa è:
 
 ```text
-FlowerGenerator → Three.js/WebGL → ImageData → ASCII
+FlowerGenerator → bouquet map → Three.js/WebGL → ImageData → ASCII
 ```
 
-- `src/flowers/types.ts`: contratti comuni per mappe e generatori;
-- `src/flowers/poppy.ts`: generazione, geometria e shading del singolo
-  papavero;
-- `src/flowers/daisy.ts`: geometria della margherita;
-- `src/flowers/bouquet.ts`: composizione generica dei bouquet, distribuzione
-  circolare sul piano XZ, variazione radiale dell’altezza e convergenza degli
-  steli verso una base centrale;
-- `src/flowers/registry.ts`: registro dei generatori disponibili;
-- `src/flowers/flower-presets.json`: palette e parametri dei fiori;
-- `src/asciiRenderer.ts`: conversione da pixel buffer ad ASCII colorata;
-- `src/threeBouquetRenderer.ts`: scena Three.js con corolle distribuite nel
-  piano XZ, petali con base comune al centro e apertura radiale attorno
-  all’asse verticale, superfici parametriche a coppa con altezza conica e
-  bordi rialzati, corolle inclinate, centri rialzati e proporzionati, stami,
-  steli, luci, camera prospettica e rotazione verticale;
-- `src/main.ts`: animazione WebGL, conversione ASCII, layout e interazione;
-- `src/style.css`: stile della pagina e della canvas.
+- `src/main.ts`: avvio dell’app, animazione e interazione;
+- `src/flowers/`: tipi, preset, generazione dei fiori e composizione del
+  bouquet. `bouquetConfig.ts` raccoglie i parametri e i preset;
+- `src/rendering/`: renderer Three.js e conversione del buffer in ASCII;
+- `src/styles/`: stile dell’interfaccia.
 
-Il renderer ASCII usa una griglia di 220 colonne per 165 righe, con celle
-compatte da 7x11 pixel e avanzamento verticale di 9 pixel. Questa densità
-mantiene leggibili i fiori piccoli e riduce i vuoti neri nelle aree chiare
-usando una scala di caratteri che va da `.` a `@`.
-
-Il generatore del bouquet produce ventiquattro fiori organizzati in corone
-circolari concentriche sul piano XZ: un fiore centrale, sei nella corona
-interna, otto nella corona intermedia e nove in quella esterna. La densità
-resta uniforme vista dall’alto lungo l’asse Y; i fiori centrali sono più alti
-con una lieve variazione casuale, mentre tutti gli steli convergono verso un
-piccolo raggio comune alla base. Le corolle mantengono la scala del singolo
-fiore e la camera guarda la composizione da una posizione leggermente rialzata.
-La geometria del singolo fiore mantiene petali a coppa, inclinazione e
-illuminazione 3D. Il colore viene scelto in modo
-deterministico tramite `SeededRandom` tra arancione, giallo, rosso, rosa,
-bianco e viola; cambiando il seed cambia anche la variante cromatica.
-Senza il parametro `seed`, il browser genera un seed casuale a ogni avvio; per
-riprodurre una variante si può usare, ad esempio, `/?flower=poppy&seed=48291`.
-Ogni fiore sceglie in modo deterministico, a partire dal seed, una tonalità tra
-arancione, giallo, rosso, rosa, bianco e viola.
+Il bouquet contiene 17 fiori. Il rendering ASCII usa una griglia di
+220 colonne per 165 righe, con una scala di caratteri da `.` a `@`.
+Il parametro `seed` rende riproducibile una variante, ad esempio
+`/?flower=poppy&seed=48291`.

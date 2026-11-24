@@ -1,7 +1,7 @@
-import { renderAscii } from "./asciiRenderer.ts";
+import { renderAscii } from "./rendering/asciiRenderer.ts";
 import { getFlowerGenerator } from "./flowers/registry.ts";
-import { ThreeBouquetRenderer } from "./threeBouquetRenderer.ts";
-import "./style.css";
+import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
+import "./styles/style.css";
 
 const root = document.querySelector<HTMLDivElement>("#app");
 
