@@ -10,6 +10,9 @@ import {
   BOUQUET_PRESETS,
   CROWN_GAP,
   DIRECTIONAL_CUPPING_STRENGTH,
+  DOME_BASE_HEIGHT,
+  DOME_EXPONENT,
+  DOME_RISE,
   ENABLE_GEAR_MESHING,
   ENABLE_DIRECTIONAL_CUPPING,
   ENABLE_REPULSION_TILT,
@@ -241,23 +244,23 @@ function createLayouts(
   return pts.map((pt, idx) => {
     const posRadius = Math.hypot(pt.x, pt.y);
     const normR = Math.min(1, posRadius / maxPosRadius);
-    // Base dome curve
-    const baseDomeHeight = 0.65 * (1 - normR ** 1.4) + 0.52;
+    // Natural hemispherical dome curve: higher toward the center, sloping smoothly outward
+    const baseDomeHeight = DOME_RISE * (1 - normR ** DOME_EXPONENT) + DOME_BASE_HEIGHT;
 
     // Solution 1: 3D Staggering (Layering altimetrico alternato)
-    // Adjacent flowers on the same ring alternate in height (+/- 0.14 for intermediate, +/- 0.10 for outer).
-    // This 25-30% corolla height offset allows higher flowers to gracefully overlap lower ones from above.
+    // Adjacent flowers on the same ring alternate in height (+/- 0.16 intermediate, +/- 0.12 outer)
+    // so neighboring corollas shingle cleanly without intersecting mid-petal.
     let altOffset = 0;
     if (pt.tier === 0) {
       altOffset = 0.10; // Crown sits prominently and gracefully at top
     } else if (pt.tier === 1) {
-      // 6 intermediate flowers (indices 1..6): alternate +0.14 and -0.14
+      // 6 intermediate flowers (indices 1..6): alternate +0.16 and -0.16
       const ringIdx = idx - 1;
-      altOffset = ringIdx % 2 === 0 ? 0.14 : -0.14;
+      altOffset = ringIdx % 2 === 0 ? 0.16 : -0.16;
     } else if (pt.tier === 2) {
-      // 10 outer flowers (indices 7..16): alternate +0.10 and -0.10
+      // 10 outer flowers (indices 7..16): alternate +0.12 and -0.12
       const ringIdx = idx - 7;
-      altOffset = ringIdx % 2 === 0 ? 0.10 : -0.10;
+      altOffset = ringIdx % 2 === 0 ? 0.12 : -0.12;
     }
 
     const domeHeight = baseDomeHeight + altOffset;
