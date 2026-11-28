@@ -209,8 +209,12 @@ export function computePetalHorizontalReach(
       edgeNoise *
       (0.72 + 0.28 * axial);
 
-    // Total horizontal reach at this row: spine X ± edge contribution, plus lateral
-    const rowReach = Math.abs(spineX - hContrib) + halfWidth;
+    // True 2D radial reach from the flower center in the XZ plane:
+    // center of petal is at (spineX, 0); outer lateral edge is at (spineX - h*sinT, ±halfWidth)
+    const rowReach = Math.max(
+      Math.abs(spineX),
+      Math.hypot(spineX - hContrib, halfWidth),
+    );
     if (rowReach > maxReach) maxReach = rowReach;
   }
 

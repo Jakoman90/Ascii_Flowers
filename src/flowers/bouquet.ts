@@ -155,7 +155,6 @@ function createLayouts(
   flowerCount = FLOWER_COUNT,
 ): BouquetLayout[] {
   const random = new SeededRandom(seed ^ 0x6d2b79f5);
-  const MAX_RADIUS = 295;
 
   const pts: { x: number; y: number; tier: number }[] = [
     { x: 0, y: 0, tier: 0 },
@@ -182,13 +181,21 @@ function createLayouts(
     pts.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad, tier: 1 });
   }
 
-  // Outer perimeter: ring 1 radius + average of ring 1 + ring 2 crowns
+  // Outer perimeter: satisfy both radial separation from ring 1 and angular chord spacing along ring 2
   const ring2Radii = crownRadii.slice(1 + countRing1);
   const avgRing2Radius =
     ring2Radii.length > 0
       ? ring2Radii.reduce((s, r) => s + r, 0) / ring2Radii.length
       : 120;
-  const r2 = r1 + (avgRing1Radius + avgRing2Radius) * PACKING_TIGHTNESS + CROWN_GAP;
+  const minR2Chord =
+    countRing2 > 2
+      ? ((avgRing2Radius * 2) * PACKING_TIGHTNESS + CROWN_GAP) /
+        (2 * Math.sin(Math.PI / countRing2))
+      : r1 * 1.8;
+  const r2 = Math.max(
+    r1 + (avgRing1Radius + avgRing2Radius) * PACKING_TIGHTNESS * 0.85 + CROWN_GAP,
+    minR2Chord,
+  );
 
   const stagger = countRing2 > 0 ? Math.PI / countRing2 : 0;
   for (let i = 0; i < countRing2; i += 1) {
@@ -196,6 +203,9 @@ function createLayouts(
     const rad = r2 + random.range(-4, 4);
     pts.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad, tier: 2 });
   }
+
+  // Keep an adaptive outer clamp proportional to ring 2 so relaxation never crushes ring 2 onto ring 1
+  const maxAllowedRadius = Math.max(295, r2 * 1.25);
 
   // Adaptive relaxation: minimum distance derived from actual crown radii
   for (let iter = 0; iter < RELAX_PASSES; iter += 1) {
@@ -219,16 +229,18 @@ function createLayouts(
       pts[i].x += fx;
       pts[i].y += fy;
       const currR = Math.hypot(pts[i].x, pts[i].y);
-      if (currR > MAX_RADIUS) {
-        pts[i].x = (pts[i].x / currR) * MAX_RADIUS;
-        pts[i].y = (pts[i].y / currR) * MAX_RADIUS;
+      if (currR > maxAllowedRadius) {
+        pts[i].x = (pts[i].x / currR) * maxAllowedRadius;
+        pts[i].y = (pts[i].y / currR) * maxAllowedRadius;
       }
     }
   }
 
+  const maxPosRadius = Math.max(300, ...pts.map((pt) => Math.hypot(pt.x, pt.y)));
+
   return pts.map((pt, idx) => {
     const posRadius = Math.hypot(pt.x, pt.y);
-    const normR = Math.min(1, posRadius / 300);
+    const normR = Math.min(1, posRadius / maxPosRadius);
     // Base dome curve
     const baseDomeHeight = 0.65 * (1 - normR ** 1.4) + 0.52;
 

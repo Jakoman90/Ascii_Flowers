@@ -5,9 +5,13 @@ export const COROLLA_CLOSURE = 0.45;
 export const SHELL_STEP = 120;
 export const TUCK_MARGIN = 0.032;
 /** Minimum gap (layout px) between crown edges after adaptive placement. */
-export const CROWN_GAP = 4;
-/** Packing tightness factor (0–1). 1 = no overlap allowed, 0.85 = allow 15% crown overlap. */
-export const PACKING_TIGHTNESS = 0.92;
+export const CROWN_GAP = 0;
+/**
+ * Packing tightness factor (0–1) applied to (crownRadius_i + crownRadius_j).
+ * ~0.72 keeps center disks & inner petals clear (0 receptacle intrusions) while
+ * letting outer petal rims shingle over staggered heights without gaps/holes.
+ */
+export const PACKING_TIGHTNESS = 0.72;
 export const MAX_REACH_RATIO = 0.55;
 export const DIRECTIONAL_CUPPING_STRENGTH = 0.38;
 export const MAX_TUCK_BEND = 0.34;
