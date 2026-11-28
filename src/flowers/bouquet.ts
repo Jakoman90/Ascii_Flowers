@@ -3,10 +3,12 @@ import {
   calculateBoxOverlapRatio,
   calculateDominantBottomShell,
   calculatePetalBounds,
+  computeCrownRadius,
   updateFlowerBoundingRadius,
 } from "./geometry.ts";
 import {
   BOUQUET_PRESETS,
+  CROWN_GAP,
   DIRECTIONAL_CUPPING_STRENGTH,
   ENABLE_GEAR_MESHING,
   ENABLE_DIRECTIONAL_CUPPING,
@@ -15,6 +17,7 @@ import {
   FLOWER_COUNT,
   MAX_REACH_RATIO,
   MAX_TUCK_BEND,
+  PACKING_TIGHTNESS,
   PETAL_SCALE,
   RELAX_PASSES,
   REPULSION_TILT,
@@ -134,18 +137,23 @@ function translateMap(
 }
 
 /**
- * Creates optimal flower layouts for the bouquet using circle-packing and
- * a relaxation pass.
+ * Creates optimal flower layouts for the bouquet using adaptive circle-packing.
  *
- * Spacing rule:
+ * "Measure first, then place": each flower's real crown radius (computed from
+ * its actual petal geometry and closure angle) determines the minimum distance
+ * between centres. The relaxation pass enforces:
+ *   reqDist(i,j) = (crownRadii[i] + crownRadii[j]) * PACKING_TIGHTNESS + CROWN_GAP
+ *
+ * Layout tiers:
  * - Center: 1 crown flower (height ~1.18)
- * - Intermediate layer: 6 flowers at radius ~148 px, tight around center (height ~0.92)
- * - Perimeter skirt: 10 flowers at radius ~272 px (height ~0.52)
- *
- * Flowers are packed as tightly as possible, relying on the vertical dome tiering
- * and the mutual petal-shrink pass to handle any residual overlap gracefully.
+ * - Intermediate layer: 6 flowers, initial radius = avgCrownRadius * 2
+ * - Perimeter skirt: remaining flowers, initial radius = avgCrownRadius * 3.6
  */
-function createLayouts(seed: number, flowerCount = FLOWER_COUNT): BouquetLayout[] {
+function createLayouts(
+  seed: number,
+  crownRadii: number[],
+  flowerCount = FLOWER_COUNT,
+): BouquetLayout[] {
   const random = new SeededRandom(seed ^ 0x6d2b79f5);
   const MAX_RADIUS = 295;
 
@@ -158,16 +166,30 @@ function createLayouts(seed: number, flowerCount = FLOWER_COUNT): BouquetLayout[
   const countRing1 = Math.min(6, remaining);
   const countRing2 = Math.max(0, remaining - countRing1);
 
-  // Intermediate layer: tight radius ~148 px so petals brush but centers stay clear
-  const r1 = SHELL_STEP;
+  // Compute an adaptive initial ring radius from the actual crown sizes
+  const centerRadius = crownRadii[0] ?? 120;
+  const ring1Radii = crownRadii.slice(1, 1 + countRing1);
+  const avgRing1Radius =
+    ring1Radii.length > 0
+      ? ring1Radii.reduce((s, r) => s + r, 0) / ring1Radii.length
+      : 120;
+  // Initial ring 1 radius: center crown + average ring 1 crown, scaled by tightness
+  const r1 = (centerRadius + avgRing1Radius) * PACKING_TIGHTNESS + CROWN_GAP;
+
   for (let i = 0; i < countRing1; i += 1) {
     const angle = baseRot + (i * Math.PI * 2) / countRing1 + random.range(-0.03, 0.03);
     const rad = r1 + random.range(-4, 4);
     pts.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad, tier: 1 });
   }
 
-  // Outer perimeter layer: 10 flowers at radius ~272 px
-  const r2 = SHELL_STEP * 2;
+  // Outer perimeter: ring 1 radius + average of ring 1 + ring 2 crowns
+  const ring2Radii = crownRadii.slice(1 + countRing1);
+  const avgRing2Radius =
+    ring2Radii.length > 0
+      ? ring2Radii.reduce((s, r) => s + r, 0) / ring2Radii.length
+      : 120;
+  const r2 = r1 + (avgRing1Radius + avgRing2Radius) * PACKING_TIGHTNESS + CROWN_GAP;
+
   const stagger = countRing2 > 0 ? Math.PI / countRing2 : 0;
   for (let i = 0; i < countRing2; i += 1) {
     const angle = baseRot + stagger + (i * Math.PI * 2) / countRing2 + random.range(-0.03, 0.03);
@@ -175,9 +197,7 @@ function createLayouts(seed: number, flowerCount = FLOWER_COUNT): BouquetLayout[
     pts.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad, tier: 2 });
   }
 
-  // Relaxation pass: enforce minimum clearance between flower CENTERS (not petals).
-  // 130 px between intermediate flowers; 118 px cross-tier. This keeps buttons
-  // apart while letting petals interleave naturally.
+  // Adaptive relaxation: minimum distance derived from actual crown radii
   for (let iter = 0; iter < RELAX_PASSES; iter += 1) {
     for (let i = 1; i < pts.length; i += 1) {
       let fx = 0;
@@ -187,7 +207,9 @@ function createLayouts(seed: number, flowerCount = FLOWER_COUNT): BouquetLayout[
         const dx = pts[i].x - pts[j].x;
         const dy = pts[i].y - pts[j].y;
         const d = Math.hypot(dx, dy) || 0.1;
-        const reqDist = (pts[i].tier === 1 && pts[j].tier === 1) ? 130 : 118;
+        // Adaptive required distance from real crown sizes
+        const reqDist =
+          (crownRadii[i] + crownRadii[j]) * PACKING_TIGHTNESS + CROWN_GAP;
         if (d < reqDist) {
           const force = (reqDist - d) / d;
           fx += dx * force * 0.25;
@@ -469,15 +491,48 @@ export function createBouquetMap(
 ): FlowerMap {
   const activePreset = BOUQUET_PRESETS[SELECTED_BOUQUET_PRESET];
   const tuning: BouquetPreset = { ...activePreset, ...tuningOverride };
-  const layouts = createLayouts(seed, flowerCount).map((layout) => ({
+
+  // === PHASE 1: Generate raw flower maps (un-positioned, at origin) ===
+  const rawFlowers: FlowerMap[] = [];
+  for (let index = 0; index < flowerCount; index += 1) {
+    rawFlowers.push(flowerGenerator.createMap(seed + (index + 1) * 7919));
+  }
+
+  // === PHASE 2: Compute closure per flower and crown radius ===
+  const closures: number[] = [];
+  for (let index = 0; index < flowerCount; index += 1) {
+    const flowerSeed = rawFlowers[index].seed ?? (seed + index * 7919);
+    const flowerRandom = new SeededRandom(flowerSeed ^ 0x4f7b2319);
+    closures.push(
+      tuning.closure *
+        (1 + flowerRandom.range(-tuning.closureVariation, tuning.closureVariation)),
+    );
+  }
+
+  // Compute crown radii on the SCALED flowers (PETAL_SCALE applied)
+  const crownRadii: number[] = rawFlowers.map((flower, index) => {
+    // Create a temporary scaled copy of petals for radius measurement
+    const scaledPetals = flower.petals.map((p) => ({
+      ...p,
+      length: p.length * PETAL_SCALE,
+      width: p.width * PETAL_SCALE,
+    }));
+    const tempFlower: FlowerMap = { ...flower, petals: scaledPetals };
+    return computeCrownRadius(tempFlower, closures[index]);
+  });
+
+  // === PHASE 3: Position with adaptive circle-packing ===
+  const layouts = createLayouts(seed, crownRadii, flowerCount).map((layout) => ({
     ...layout,
     x: layout.x * tuning.distanceMultiplier,
     y: layout.y * tuning.distanceMultiplier,
     stemX: layout.stemX * tuning.distanceMultiplier,
   }));
+
+  // === PHASE 4: Translate raw flowers into their computed positions ===
   const flowers = layouts.map((layout, index) =>
     translateMap(
-      flowerGenerator.createMap(seed + (index + 1) * 7919),
+      rawFlowers[index],
       layout,
       index,
       PETAL_SCALE,
