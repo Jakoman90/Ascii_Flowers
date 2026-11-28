@@ -4,6 +4,20 @@ export const PETAL_SCALE = 0.64;
 export const COROLLA_CLOSURE = 0.45;
 export const SHELL_STEP = 120;
 export const TUCK_MARGIN = 0.032;
+/** Minimum gap (layout px) between crown edges after adaptive placement. */
+export const CROWN_GAP = 0;
+/**
+ * Packing tightness factor (0–1) applied to (crownRadius_i + crownRadius_j).
+ * ~0.74 keeps center disks & inner petals clear (0 receptacle intrusions) while
+ * letting outer petal rims shingle smoothly across the 3D dome without gaps.
+ */
+export const PACKING_TIGHTNESS = 0.74;
+/** Vertical height rise of the dome from perimeter skirt to center (world units). */
+export const DOME_RISE = 1.35;
+/** Base height of the outermost flower ring (world units). */
+export const DOME_BASE_HEIGHT = 0.45;
+/** Power exponent controlling the dome curvature from center (0) to edge (1). */
+export const DOME_EXPONENT = 1.45;
 export const MAX_REACH_RATIO = 0.55;
 export const DIRECTIONAL_CUPPING_STRENGTH = 0.38;
 export const MAX_TUCK_BEND = 0.34;
@@ -12,9 +26,9 @@ export const MAX_OUTWARD_TILT = 0.45;
 export const REPULSION_TILT = 0.3;
 export const TILT_SCALE = 1;
 
-export const ENABLE_SHELL_TUCKING = true;
+export const ENABLE_SHELL_TUCKING = false;
 export const ENABLE_DIRECTIONAL_CUPPING = true;
-export const ENABLE_REPULSION_TILT = true;
+export const ENABLE_REPULSION_TILT = false;
 export const ENABLE_GEAR_MESHING = true;
 
 export type BouquetPresetName = "default" | "conservative" | "intermediate" | "closed";
@@ -36,11 +50,11 @@ export const BOUQUET_PRESETS: Record<BouquetPresetName, BouquetPreset> = {
     gearMeshing: ENABLE_GEAR_MESHING,
   },
   conservative: {
-    closure: 0.6,
+    closure: 0.62,
     closureVariation: 0,
-    tiltScale: 0,
+    tiltScale: 0.25,
     distanceMultiplier: 1,
-    gearMeshing: false,
+    gearMeshing: true,
   },
   intermediate: {
     closure: 0.9,

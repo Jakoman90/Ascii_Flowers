@@ -131,3 +131,112 @@ export function updateFlowerBoundingRadius(flower: FlowerMap): void {
     flower.petals,
   );
 }
+
+/**
+ * Compute the horizontal reach (in WORLD_SCALE units) of a single petal
+ * by walking its spine with the closure bending — identical math to
+ * computePetalVerticesForProfile in the renderer.
+ *
+ * Returns the maximum |x| coordinate of the spine tip plus the lateral
+ * half-width contribution, which is the petal's footprint on the
+ * horizontal plane when viewed from above.
+ */
+export function computePetalHorizontalReach(
+  petal: PetalParameters,
+  closure: number,
+): number {
+  const WORLD_SCALE = 0.01;
+  const radialSegments = 18;
+  const length = petal.length * WORLD_SCALE;
+  const width = petal.width * WORLD_SCALE;
+  const flowerScale = petal.length / 230;
+  const baseDrop = -92 * flowerScale * WORLD_SCALE * 0.48;
+
+  const smoothstep = (v: number) => v * v * (3 - 2 * v);
+
+  let prevBaseX = 0;
+  let prevBaseY = baseDrop;
+  let spineX = 0;
+  let maxReach = 0;
+
+  for (let i = 1; i <= radialSegments; i++) {
+    const axial = i / radialSegments;
+
+    // Reproduce the same base curve as the renderer
+    const coneRise =
+      (0.08 + 1.05 * petal.cup) * axial ** 1.5 * WORLD_SCALE * 100;
+    const bowlRise =
+      Math.sin(axial * Math.PI * 0.86) ** 0.8 *
+      (0.22 + 0.16 * petal.curl) *
+      WORLD_SCALE *
+      55;
+    const tipDroop =
+      axial > 0.75
+        ? Math.sin(((axial - 0.75) / 0.25) * Math.PI * 0.5) ** 1.8 *
+          WORLD_SCALE *
+          34
+        : 0;
+
+    const baseX = length * axial;
+    const baseY = baseDrop + coneRise + bowlRise - tipDroop;
+
+    const theta = closure * smoothstep(axial);
+    const segX = baseX - prevBaseX;
+    const segY = baseY - prevBaseY;
+    spineX += segX * Math.cos(theta) - segY * Math.sin(theta);
+
+    prevBaseX = baseX;
+    prevBaseY = baseY;
+
+    // Edge lift and fold add a small lateral displacement via (-sinT, cosT)
+    // but we care about the horizontal (X) projection, so the spine.x
+    // component plus the edge-lift's -h*sin(theta) is the worst case.
+    // For simplicity, use the spine.x as the dominant horizontal reach.
+    const edgeLift =
+      1 ** 1.7 * (0.06 + 0.24 * axial) * WORLD_SCALE * 45; // |across|=1
+    const hContrib = edgeLift * Math.sin(theta); // h * sinT pushes horizontally inward
+
+    // The lateral half-width lies along Z, perpendicular to the petal direction.
+    // Its horizontal footprint when the petal is placed at some angle is at most halfWidth.
+    const edgeNoise =
+      1 +
+      petal.edgeNoise[0] * Math.sin(axial * Math.PI * 7 + petal.noiseOffset) +
+      petal.edgeNoise[1] *
+        Math.sin(axial * Math.PI * 13 - petal.noiseOffset * 0.7);
+    const halfWidth =
+      width *
+      Math.sin(axial * Math.PI * 0.92) ** 0.58 *
+      edgeNoise *
+      (0.72 + 0.28 * axial);
+
+    // True 2D radial reach from the flower center in the XZ plane:
+    // center of petal is at (spineX, 0); outer lateral edge is at (spineX - h*sinT, ±halfWidth)
+    const rowReach = Math.max(
+      Math.abs(spineX),
+      Math.hypot(spineX - hContrib, halfWidth),
+    );
+    if (rowReach > maxReach) maxReach = rowReach;
+  }
+
+  return maxReach;
+}
+
+/**
+ * Compute the crown radius for an entire flower: the maximum horizontal
+ * reach of any visible petal, converted back to layout pixels
+ * (÷ WORLD_SCALE) so it can be compared with the layout coordinate system.
+ */
+export function computeCrownRadius(
+  flower: FlowerMap,
+  closure: number,
+): number {
+  const WORLD_SCALE = 0.01;
+  let maxReach = 0;
+  for (const petal of flower.petals) {
+    if (petal.visible === false) continue;
+    const reach = computePetalHorizontalReach(petal, closure);
+    if (reach > maxReach) maxReach = reach;
+  }
+  // Convert from world units back to layout pixels
+  return maxReach / WORLD_SCALE;
+}
