@@ -23,6 +23,7 @@ import {
   MAX_OUTWARD_TILT,
   MAX_TUCK_BEND,
   REPULSION_TILT,
+  STEM_WAIST_RATIO,
   TILT_SCALE,
 } from "../flowers/bouquetConfig.ts";
 
@@ -231,46 +232,78 @@ function createPetal(
   return mesh;
 }
 
+function computeHeadOutwardTilt(
+  map: FlowerMap,
+  isBouquet: boolean,
+): {
+  radialX: number;
+  radialZ: number;
+  radialDistance: number;
+  outwardTilt: number;
+} {
+  const radialX = map.center.x - BOUQUET_CENTER_X;
+  const radialZ = map.center.y - BOUQUET_CENTER_Y;
+  const radialDistance = Math.hypot(radialX, radialZ);
+  const normDist = Math.min(1, radialDistance / 335);
+  const tiltScale = TILT_SCALE * (map.sceneOffset?.tiltScale ?? 1);
+  const outwardTilt = isBouquet
+    ? normDist ** 1.15 * MAX_OUTWARD_TILT * tiltScale
+    : 0;
+  return { radialX, radialZ, radialDistance, outwardTilt };
+}
+
 function createStem(map: FlowerMap, isBouquet: boolean): Mesh {
   const { stem } = map;
-  const bouquetPoint = (point: Point): Vector3 => {
-    // Start stem cleanly below the lowered petal cup base so it never clips through petals
-    const headHeight = 0.8 + (map.sceneOffset?.y ?? 0) - (isBouquet ? 0.32 : 0);
-    const stemProgress = Math.max(
-      0,
-      Math.min(
-        1,
-        (point.y - stem.start.y) / Math.max(stem.end.y - stem.start.y, 1),
-      ),
+  let curve: THREECurve;
+  if (isBouquet) {
+    const { radialX, radialZ, radialDistance, outwardTilt } =
+      computeHeadOutwardTilt(map, true);
+    const dirX = radialDistance > 1 ? radialX / radialDistance : 0;
+    const dirZ = radialDistance > 1 ? radialZ / radialDistance : 0;
+    const headX = radialX * WORLD_SCALE;
+    const headY = 0.8 + (map.sceneOffset?.y ?? 0);
+    const headZ = radialZ * WORLD_SCALE;
+
+    // Attach along the tilted underside axis (-Y of the rotated head)
+    const neckOffset = 0.28;
+    const start = new Vector3(
+      headX - dirX * Math.sin(outwardTilt) * neckOffset,
+      headY - Math.cos(outwardTilt) * neckOffset,
+      headZ - dirZ * Math.sin(outwardTilt) * neckOffset,
     );
-    return new Vector3(
-      ((point.x * (1 - stemProgress) +
-        (map.sceneOffset?.stemBaseX ?? 500) * stemProgress) -
-        500) *
-        WORLD_SCALE,
-      headHeight +
-        (BOUQUET_BASE_HEIGHT - headHeight) * stemProgress,
-      ((map.center.y * (1 - stemProgress) +
-        (map.sceneOffset?.stemBaseZ ?? 500) * stemProgress) -
-        500) *
-        WORLD_SCALE,
+    const baseX = ((map.sceneOffset?.stemBaseX ?? BOUQUET_CENTER_X) - BOUQUET_CENTER_X) * WORLD_SCALE;
+    const baseZ = ((map.sceneOffset?.stemBaseZ ?? BOUQUET_CENTER_Y) - BOUQUET_CENTER_Y) * WORLD_SCALE;
+    const ySpan = start.y - BOUQUET_BASE_HEIGHT;
+
+    // Gather swiftly from the tilted corolla underside into a narrow hand-tied stem column
+    const control1 = new Vector3(
+      headX * 0.18 + baseX * 0.82,
+      start.y - ySpan * 0.32,
+      headZ * 0.18 + baseZ * 0.82,
     );
-  };
-  const point = isBouquet
-    ? bouquetPoint
-    : (value: Point) => worldPoint(value, map.depth * 0.08);
-  const curve = new THREECurve(
-    point(stem.start),
-    point(stem.control1),
-    point(stem.control2),
-    point(stem.end),
-  );
+    const control2 = new Vector3(
+      baseX * STEM_WAIST_RATIO,
+      start.y - ySpan * 0.68,
+      baseZ * STEM_WAIST_RATIO,
+    );
+    const end = new Vector3(baseX, BOUQUET_BASE_HEIGHT, baseZ);
+    curve = new THREECurve(start, control1, control2, end);
+  } else {
+    const point = (value: Point) => worldPoint(value, map.depth * 0.08);
+    curve = new THREECurve(
+      point(stem.start),
+      point(stem.control1),
+      point(stem.control2),
+      point(stem.end),
+    );
+  }
   const material = new MeshStandardMaterial({
     color: new Color(stem.color),
     roughness: 0.85,
   });
+  const tubeScale = isBouquet ? 0.34 : 0.42;
   return new Mesh(
-    new TubeGeometry(curve, 32, stem.width * WORLD_SCALE * 0.42, 8, false),
+    new TubeGeometry(curve, 32, stem.width * WORLD_SCALE * tubeScale, 8, false),
     material,
   );
 }
@@ -345,15 +378,9 @@ export function createFlower(
       : worldPoint(map.center, map.depth * 0.08),
   );
   head.rotation.order = "XZY";
-  const radialX = map.center.x - BOUQUET_CENTER_X;
-  const radialZ = map.center.y - BOUQUET_CENTER_Y;
-  const radialDistance = Math.hypot(radialX, radialZ);
-
-  // Solution 3: Tilt lungo la normale della cupola
-  // Outer flowers flare outwards up to ~0.72 rad (~41 deg), pointing away from center.
-  const normDist = Math.min(1, radialDistance / 285);
+  const { radialX, radialZ, radialDistance, outwardTilt } =
+    computeHeadOutwardTilt(map, isBouquet);
   const tiltScale = TILT_SCALE * (map.sceneOffset?.tiltScale ?? 1);
-  const outwardTilt = isBouquet ? normDist ** 1.1 * MAX_OUTWARD_TILT * tiltScale : 0;
 
   head.rotation.x = radialZ / Math.max(radialDistance, 1) * outwardTilt;
   // Solution 2: Apply calculated gear-mesh roll angle

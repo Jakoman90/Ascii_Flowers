@@ -11,18 +11,22 @@ export const CROWN_GAP = 0;
  * ~0.74 keeps center disks & inner petals clear (0 receptacle intrusions) while
  * letting outer petal rims shingle smoothly across the 3D dome without gaps.
  */
-export const PACKING_TIGHTNESS = 0.74;
+export const PACKING_TIGHTNESS = 0.71;
 /** Vertical height rise of the dome from perimeter skirt to center (world units). */
 export const DOME_RISE = 1.35;
 /** Base height of the outermost flower ring (world units). */
 export const DOME_BASE_HEIGHT = 0.45;
 /** Power exponent controlling the dome curvature from center (0) to edge (1). */
 export const DOME_EXPONENT = 1.45;
+/** Maximum radius (layout px) of the gathered stem bundle at the bouquet base. */
+export const STEM_BUNDLE_BASE_RADIUS = 18;
+/** Pinch ratio (<1) at the stem hand-grip waist relative to the base radius. */
+export const STEM_WAIST_RATIO = 0.5;
 export const MAX_REACH_RATIO = 0.55;
 export const DIRECTIONAL_CUPPING_STRENGTH = 0.38;
 export const MAX_TUCK_BEND = 0.34;
 export const RELAX_PASSES = 30;
-export const MAX_OUTWARD_TILT = 0.45;
+export const MAX_OUTWARD_TILT = 0.72;
 export const REPULSION_TILT = 0.3;
 export const TILT_SCALE = 1;
 
@@ -52,7 +56,7 @@ export const BOUQUET_PRESETS: Record<BouquetPresetName, BouquetPreset> = {
   conservative: {
     closure: 0.62,
     closureVariation: 0,
-    tiltScale: 0.65,
+    tiltScale: 1,
     distanceMultiplier: 1,
     gearMeshing: true,
   },

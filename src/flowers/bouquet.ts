@@ -26,6 +26,7 @@ import {
   REPULSION_TILT,
   SHELL_STEP,
   SELECTED_BOUQUET_PRESET,
+  STEM_BUNDLE_BASE_RADIUS,
   TUCK_MARGIN,
 } from "./bouquetConfig.ts";
 import type { BouquetPreset } from "./bouquetConfig.ts";
@@ -264,17 +265,22 @@ function createLayouts(
     }
 
     const domeHeight = baseDomeHeight + altOffset;
-    const baseAngle = random.range(0, Math.PI * 2);
-    const baseRingRadius = random.range(0, 36);
+    // Keep stems ordered radially inside a tight cohesive bundle instead of crisscrossing
+    const radialAngle = Math.atan2(pt.y, pt.x) + random.range(-0.08, 0.08);
+    const tierBundleFrac = pt.tier === 0 ? 0 : pt.tier === 1 ? 0.55 : 1.0;
+    const baseRingRadius =
+      pt.tier === 0
+        ? 0
+        : STEM_BUNDLE_BASE_RADIUS * tierBundleFrac + random.range(-2.5, 2.5);
 
     return {
       x: pt.x,
       y: pt.y,
-      stemX: pt.x * 0.08 + random.range(-6, 6),
+      stemX: pt.x * 0.04 + random.range(-3, 3),
       z: 0,
       height: domeHeight + random.range(-0.02, 0.02),
-      stemBaseX: 500 + Math.cos(baseAngle) * baseRingRadius,
-      stemBaseZ: 500 + Math.sin(baseAngle) * baseRingRadius,
+      stemBaseX: 500 + Math.cos(radialAngle) * baseRingRadius,
+      stemBaseZ: 500 + Math.sin(radialAngle) * baseRingRadius,
       radialShell: (pt.tier === 0 ? 0 : pt.tier) as 0 | 1 | 2,
     };
   });
