@@ -47,10 +47,14 @@ FlowerGenerator → bouquet map → Three.js/WebGL → ImageData → ASCII
 - `src/main.ts`: avvio dell’app, animazione e interazione;
 - `src/flowers/`: tipi, preset, generazione dei fiori e composizione del
   bouquet. `bouquetConfig.ts` raccoglie i parametri e i preset;
-- `src/rendering/`: renderer Three.js e conversione del buffer in ASCII;
+- `src/rendering/threeBouquetScene.ts`: costruzione della scena e delle mesh
+  procedurali;
+- `src/rendering/threeBouquetRenderer.ts`: renderer WebGL, camera, controlli
+  e acquisizione del buffer;
+- `src/rendering/asciiRenderer.ts`: conversione del buffer WebGL in ASCII;
 - `src/styles/`: stile dell’interfaccia.
 
 Il bouquet contiene 17 fiori. Il rendering ASCII usa una griglia di
-220 colonne per 165 righe, con una scala di caratteri da `.` a `@`.
+260 colonne per 155 righe, con una scala di caratteri da `.` a `@`.
 Il parametro `seed` rende riproducibile una variante, ad esempio
 `/?flower=poppy&seed=48291`.

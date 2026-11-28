@@ -322,28 +322,6 @@ function drawPetal(
   context.restore();
 }
 
-function bezierPoint(
-  t: number,
-  start: Point,
-  control1: Point,
-  control2: Point,
-  end: Point,
-): Point {
-  const inverse = 1 - t;
-  return {
-    x:
-      inverse ** 3 * start.x +
-      3 * inverse ** 2 * t * control1.x +
-      3 * inverse * t ** 2 * control2.x +
-      t ** 3 * end.x,
-    y:
-      inverse ** 3 * start.y +
-      3 * inverse ** 2 * t * control1.y +
-      3 * inverse * t ** 2 * control2.y +
-      t ** 3 * end.y,
-  };
-}
-
 export function createPoppyMap(
   seed: number,
   preset: FlowerPreset = POPPY_PRESET,

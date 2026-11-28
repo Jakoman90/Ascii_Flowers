@@ -1,5 +1,6 @@
-import { renderAscii } from "./rendering/asciiRenderer.ts";
 import { getFlowerGenerator } from "./flowers/registry.ts";
+import { SeededRandom } from "./flowers/random.ts";
+import { AsciiRenderer } from "./rendering/asciiRenderer.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
 import "./styles/style.css";
 
@@ -10,7 +11,7 @@ if (!root) {
 }
 const appRoot = root;
 
-async function main(): Promise<void> {
+function main(): void {
   const requestedType =
     new URLSearchParams(window.location.search).get("flower") ?? "poppy";
   const requestedSeed = Number.parseInt(
@@ -19,7 +20,7 @@ async function main(): Promise<void> {
   );
   const seed = Number.isFinite(requestedSeed)
     ? requestedSeed
-    : Math.floor(Math.random() * 0xffffffff);
+    : new SeededRandom(Date.now()).integer(0, 0xffffffff);
   const generator = getFlowerGenerator(requestedType);
   const flower = generator.createMap(seed);
   const threeRenderer = new ThreeBouquetRenderer(flower, 1024, 768);
@@ -28,6 +29,7 @@ async function main(): Promise<void> {
   if (!displayContext) {
     throw new Error("Unable to create the ASCII display canvas.");
   }
+  const asciiRenderer = new AsciiRenderer();
   appRoot.appendChild(displayCanvas);
 
   // Enable interactive mouse/touch orbit & pan controls across the whole window
@@ -52,7 +54,7 @@ async function main(): Promise<void> {
     const delta = Math.min(0.1, (time - previousTime) / 1000);
     previousTime = time;
     const renderBuffer = threeRenderer.render(delta * 0.24);
-    const asciiCanvas = renderAscii(renderBuffer);
+    const asciiCanvas = asciiRenderer.render(renderBuffer);
     if (displayCanvas.width !== asciiCanvas.width || displayCanvas.height !== asciiCanvas.height) {
       displayCanvas.width = asciiCanvas.width;
       displayCanvas.height = asciiCanvas.height;
@@ -66,4 +68,4 @@ async function main(): Promise<void> {
   requestAnimationFrame(animate);
 }
 
-void main();
+main();

@@ -15,22 +15,23 @@ import {
   DOME_RISE,
   ENABLE_GEAR_MESHING,
   ENABLE_DIRECTIONAL_CUPPING,
-  ENABLE_REPULSION_TILT,
   ENABLE_SHELL_TUCKING,
   FLOWER_COUNT,
-  MAX_REACH_RATIO,
   MAX_TUCK_BEND,
   PACKING_TIGHTNESS,
   PETAL_SCALE,
   RELAX_PASSES,
-  REPULSION_TILT,
-  SHELL_STEP,
   SELECTED_BOUQUET_PRESET,
   STEM_BUNDLE_BASE_RADIUS,
   TUCK_MARGIN,
 } from "./bouquetConfig.ts";
 import type { BouquetPreset } from "./bouquetConfig.ts";
-import type { FlowerGenerator, FlowerMap, FlowerRenderLayer, PetalParameters, Point } from "./types.ts";
+import type {
+  FlowerGenerator,
+  FlowerMap,
+  FlowerRenderLayer,
+  Point,
+} from "./types.ts";
 
 interface BouquetLayout {
   x: number;

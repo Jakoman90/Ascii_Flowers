@@ -8,10 +8,10 @@ export const TUCK_MARGIN = 0.032;
 export const CROWN_GAP = 0;
 /**
  * Packing tightness factor (0–1) applied to (crownRadius_i + crownRadius_j).
- * ~0.74 keeps center disks & inner petals clear (0 receptacle intrusions) while
- * letting outer petal rims shingle smoothly across the 3D dome without gaps.
+ * A slightly lower factor brings the measured crowns closer and encourages
+ * light petal shingling across the 3D dome.
  */
-export const PACKING_TIGHTNESS = 0.71;
+export const PACKING_TIGHTNESS = 0.63;
 /** Vertical height rise of the dome from perimeter skirt to center (world units). */
 export const DOME_RISE = 1.35;
 /** Base height of the outermost flower ring (world units). */
