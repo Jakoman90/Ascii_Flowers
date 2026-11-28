@@ -52,7 +52,7 @@ export const BOUQUET_PRESETS: Record<BouquetPresetName, BouquetPreset> = {
   conservative: {
     closure: 0.62,
     closureVariation: 0,
-    tiltScale: 0.25,
+    tiltScale: 0.65,
     distanceMultiplier: 1,
     gearMeshing: true,
   },

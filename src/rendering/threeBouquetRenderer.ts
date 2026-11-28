@@ -62,7 +62,7 @@ export function computePetalVerticesForProfile(
   const length = petal.length * WORLD_SCALE;
   const width = petal.width * WORLD_SCALE;
   const flowerScale = petal.length / 230;
-  const baseDrop = -92 * flowerScale * WORLD_SCALE * 0.48;
+  const baseDrop = -92 * flowerScale * WORLD_SCALE * 0.56;
   const coneRiseFactor = petal.coneRiseFactor ?? 1;
 
   // STEP 2: Corolla closure & tuck net angle
@@ -234,8 +234,8 @@ function createPetal(
 function createStem(map: FlowerMap, isBouquet: boolean): Mesh {
   const { stem } = map;
   const bouquetPoint = (point: Point): Vector3 => {
-    // Start stem 0.20 units below head receptacle to prevent clipping through petals
-    const headHeight = 0.8 + (map.sceneOffset?.y ?? 0) - (isBouquet ? 0.20 : 0);
+    // Start stem cleanly below the lowered petal cup base so it never clips through petals
+    const headHeight = 0.8 + (map.sceneOffset?.y ?? 0) - (isBouquet ? 0.32 : 0);
     const stemProgress = Math.max(
       0,
       Math.min(
@@ -383,8 +383,9 @@ export function createFlower(
     new SphereGeometry(centerRadius, 24, 16),
     centerMaterial,
   );
-  center.scale.set(1, 0.62, 0.78);
-  center.position.set(0, centerRadius * 0.2, 0);
+  // Seat the receptacle cleanly inside the petal cup so its underside never protrudes below the petals
+  center.scale.set(0.82, 0.46, 0.74);
+  center.position.set(0, centerRadius * 0.45, 0);
   head.add(center);
   const petalMeshes: Mesh[] = [];
   for (const petalMesh of head.children) {
@@ -394,7 +395,7 @@ export function createFlower(
   }
   for (let index = 0; index < 24; index += 1) {
     const angle = index * (137.5 * Math.PI / 180);
-    const radius = (20 + (index % 7) * 7) * scale * WORLD_SCALE;
+    const radius = (20 + (index % 7) * 7) * scale * WORLD_SCALE * 0.84;
     const stamen = new Mesh(
       new SphereGeometry((index % 3 === 0 ? 5 : 3.5) * scale * WORLD_SCALE, 8, 6),
       new MeshStandardMaterial({
@@ -404,7 +405,7 @@ export function createFlower(
     );
     stamen.position.set(
       Math.cos(angle) * radius,
-      centerRadius * 0.2 + centerRadius * 0.72,
+      centerRadius * 0.45 + centerRadius * 0.48,
       Math.sin(angle) * radius * 0.62,
     );
     head.add(stamen);
