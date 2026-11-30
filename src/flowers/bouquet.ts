@@ -20,7 +20,6 @@ import {
   MAX_TUCK_BEND,
   PACKING_TIGHTNESS,
   PETAL_SCALE,
-  RELAX_PASSES,
   SELECTED_BOUQUET_PRESET,
   STEM_BUNDLE_BASE_RADIUS,
   TUCK_MARGIN,
@@ -156,13 +155,11 @@ function translateMap(
  *
  * "Measure first, then place": each flower's real crown radius (computed from
  * its actual petal geometry and closure angle) determines the minimum distance
- * between centres. The relaxation pass enforces:
+ * between centres. Candidate validation enforces:
  *   reqDist(i,j) = (crownRadii[i] + crownRadii[j]) * PACKING_TIGHTNESS + CROWN_GAP
  *
- * Layout tiers:
- * - Center: 1 crown flower (height ~1.18)
- * - Intermediate layer: 6 flowers, initial radius = avgCrownRadius * 2
- * - Perimeter skirt: remaining flowers, initial radius = avgCrownRadius * 3.6
+ * Flowers are grouped into adaptive circular layers. Each layer's radius and
+ * capacity are derived from the measured crowns, rather than fixed flower counts.
  */
 function createLayouts(
   seed: number,
@@ -174,117 +171,130 @@ function createLayouts(
   const effectiveRadii = crownRadii.map(
     (radius, index) => radius * (spacingMultipliers[index] ?? 1),
   );
-
-  const pts: { x: number; y: number; tier: number }[] = [
-    { x: 0, y: 0, tier: 0 },
+  const placed: {
+    x: number;
+    y: number;
+    radius: number;
+    ring: number;
+    positionInRing: number;
+  }[] = [
+    { x: 0, y: 0, radius: effectiveRadii[0] ?? 120, ring: 0, positionInRing: 0 },
   ];
-  const baseRot = random.range(0, Math.PI * 2);
+  let nextFlowerIndex = 1;
+  let previousRingRadius = 0;
+  let previousRingMaxRadius = effectiveRadii[0] ?? 120;
+  let ring = 1;
 
-  const remaining = flowerCount - 1;
-  const countRing1 = Math.min(6, remaining);
-  const countRing2 = Math.max(0, remaining - countRing1);
+  while (nextFlowerIndex < flowerCount) {
+    const ringFlowers: { index: number; radius: number }[] = [];
+    let ringMaxRadius = 0;
+    let ringRadius = 0;
 
-  // Compute an adaptive initial ring radius from the actual crown sizes
-  const centerRadius = effectiveRadii[0] ?? 120;
-  const ring1Radii = effectiveRadii.slice(1, 1 + countRing1);
-  const avgRing1Radius =
-    ring1Radii.length > 0
-      ? ring1Radii.reduce((s, r) => s + r, 0) / ring1Radii.length
-      : 120;
-  // Initial ring 1 radius: center crown + average ring 1 crown, scaled by tightness
-  const r1 = (centerRadius + avgRing1Radius) * PACKING_TIGHTNESS + CROWN_GAP;
+    while (nextFlowerIndex < flowerCount) {
+      const radius = effectiveRadii[nextFlowerIndex] ?? 120;
+      const nextRingMaxRadius = Math.max(ringMaxRadius, radius);
+      const nextRingRadius =
+        previousRingRadius +
+        (previousRingMaxRadius + nextRingMaxRadius) * PACKING_TIGHTNESS +
+        CROWN_GAP;
+      const nextRingFlowers = [...ringFlowers, { index: nextFlowerIndex, radius }];
+      let requiredAngle = 0;
 
-  for (let i = 0; i < countRing1; i += 1) {
-    const angle = baseRot + (i * Math.PI * 2) / countRing1 + random.range(-0.03, 0.03);
-    const rad = r1 + random.range(-4, 4);
-    pts.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad, tier: 1 });
-  }
-
-  // Outer perimeter: satisfy both radial separation from ring 1 and angular chord spacing along ring 2
-  const ring2Radii = effectiveRadii.slice(1 + countRing1);
-  const avgRing2Radius =
-    ring2Radii.length > 0
-      ? ring2Radii.reduce((s, r) => s + r, 0) / ring2Radii.length
-      : 120;
-  const minR2Chord =
-    countRing2 > 2
-      ? ((avgRing2Radius * 2) * PACKING_TIGHTNESS + CROWN_GAP) /
-        (2 * Math.sin(Math.PI / countRing2))
-      : r1 * 1.8;
-  const r2 = Math.max(
-    r1 + (avgRing1Radius + avgRing2Radius) * PACKING_TIGHTNESS * 0.85 + CROWN_GAP,
-    minR2Chord,
-  );
-
-  const stagger = countRing2 > 0 ? Math.PI / countRing2 : 0;
-  for (let i = 0; i < countRing2; i += 1) {
-    const angle = baseRot + stagger + (i * Math.PI * 2) / countRing2 + random.range(-0.03, 0.03);
-    const rad = r2 + random.range(-4, 4);
-    pts.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad, tier: 2 });
-  }
-
-  // Keep an adaptive outer clamp proportional to ring 2 so relaxation never crushes ring 2 onto ring 1
-  const maxAllowedRadius = Math.max(295, r2 * 1.25);
-
-  // Adaptive relaxation: minimum distance derived from actual crown radii
-  for (let iter = 0; iter < RELAX_PASSES; iter += 1) {
-    for (let i = 1; i < pts.length; i += 1) {
-      let fx = 0;
-      let fy = 0;
-      for (let j = 0; j < pts.length; j += 1) {
-        if (i === j) continue;
-        const dx = pts[i].x - pts[j].x;
-        const dy = pts[i].y - pts[j].y;
-        const d = Math.hypot(dx, dy) || 0.1;
-        // Adaptive required distance from real crown sizes
-        const reqDist =
-          (effectiveRadii[i] + effectiveRadii[j]) * PACKING_TIGHTNESS + CROWN_GAP;
-        if (d < reqDist) {
-          const force = (reqDist - d) / d;
-          fx += dx * force * 0.25;
-          fy += dy * force * 0.25;
+      if (nextRingFlowers.length > 1) {
+        for (let index = 0; index < nextRingFlowers.length; index += 1) {
+          const current = nextRingFlowers[index];
+          const next =
+            nextRingFlowers[(index + 1) % nextRingFlowers.length];
+          const requiredDistance =
+            (current.radius + next.radius) * PACKING_TIGHTNESS + CROWN_GAP;
+          requiredAngle +=
+            2 *
+            Math.asin(
+              Math.min(1, requiredDistance / (2 * nextRingRadius)),
+            );
         }
       }
-      pts[i].x += fx;
-      pts[i].y += fy;
-      const currR = Math.hypot(pts[i].x, pts[i].y);
-      if (currR > maxAllowedRadius) {
-        pts[i].x = (pts[i].x / currR) * maxAllowedRadius;
-        pts[i].y = (pts[i].y / currR) * maxAllowedRadius;
+
+      if (ringFlowers.length > 0 && requiredAngle > Math.PI * 2) {
+        break;
       }
+
+      ringFlowers.push({ index: nextFlowerIndex, radius });
+      ringMaxRadius = nextRingMaxRadius;
+      ringRadius = nextRingRadius;
+      nextFlowerIndex += 1;
     }
+
+    if (ringFlowers.length === 0) {
+      throw new Error(`Unable to place bouquet flower at index ${nextFlowerIndex}.`);
+    }
+
+    const minimumAngles = ringFlowers.map((flower, index) => {
+      const next = ringFlowers[(index + 1) % ringFlowers.length];
+      const requiredDistance =
+        (flower.radius + next.radius) * PACKING_TIGHTNESS + CROWN_GAP;
+      return ringFlowers.length === 1
+        ? 0
+        : 2 * Math.asin(Math.min(1, requiredDistance / (2 * ringRadius)));
+    });
+    const angleSteps = [...minimumAngles];
+    let remainingAngle =
+      Math.PI * 2 - angleSteps.reduce((sum, angle) => sum + angle, 0);
+
+    while (remainingAngle > 1e-6) {
+      const expandable = angleSteps
+        .map((angle, index) => ({ angle, index }))
+        .filter(({ angle }) => angle < Math.PI - 1e-6);
+      if (expandable.length === 0) {
+        break;
+      }
+      const share = remainingAngle / expandable.length;
+      let distributedAngle = 0;
+      for (const { angle, index } of expandable) {
+        const addition = Math.min(share, Math.PI - angle);
+        angleSteps[index] += addition;
+        distributedAngle += addition;
+      }
+      remainingAngle -= distributedAngle;
+    }
+
+    let angle = random.range(0, Math.PI * 2);
+    for (let index = 0; index < ringFlowers.length; index += 1) {
+      const flower = ringFlowers[index];
+      placed.push({
+        x: Math.cos(angle) * ringRadius,
+        y: Math.sin(angle) * ringRadius,
+        radius: flower.radius,
+        ring,
+        positionInRing: index,
+      });
+      angle += angleSteps[index];
+    }
+
+    previousRingRadius = ringRadius;
+    previousRingMaxRadius = ringMaxRadius;
+    ring += 1;
   }
 
-  const maxPosRadius = Math.max(300, ...pts.map((pt) => Math.hypot(pt.x, pt.y)));
+  const maxPosRadius = Math.max(
+    300,
+    ...placed.map((point) => Math.hypot(point.x, point.y)),
+  );
 
-  return pts.map((pt, idx) => {
+  return placed.map((pt) => {
     const posRadius = Math.hypot(pt.x, pt.y);
     const normR = Math.min(1, posRadius / maxPosRadius);
     // Natural hemispherical dome curve: higher toward the center, sloping smoothly outward
     const baseDomeHeight = DOME_RISE * (1 - normR ** DOME_EXPONENT) + DOME_BASE_HEIGHT;
-
-    // Solution 1: 3D Staggering (Layering altimetrico alternato)
-    // Adjacent flowers on the same ring alternate in height (+/- 0.16 intermediate, +/- 0.12 outer)
-    // so neighboring corollas shingle cleanly without intersecting mid-petal.
-    let altOffset = 0;
-    if (pt.tier === 0) {
-      altOffset = 0.10; // Crown sits prominently and gracefully at top
-    } else if (pt.tier === 1) {
-      // 6 intermediate flowers (indices 1..6): alternate +0.16 and -0.16
-      const ringIdx = idx - 1;
-      altOffset = ringIdx % 2 === 0 ? 0.16 : -0.16;
-    } else if (pt.tier === 2) {
-      // 10 outer flowers (indices 7..16): alternate +0.12 and -0.12
-      const ringIdx = idx - 7;
-      altOffset = ringIdx % 2 === 0 ? 0.12 : -0.12;
-    }
-
+    const altOffset =
+      pt.ring === 0 ? 0.10 : pt.positionInRing % 2 === 0 ? 0.12 : -0.12;
+    const radialShell = Math.min(pt.ring, 2) as 0 | 1 | 2;
     const domeHeight = baseDomeHeight + altOffset;
     // Keep stems ordered radially inside a tight cohesive bundle instead of crisscrossing
     const radialAngle = Math.atan2(pt.y, pt.x) + random.range(-0.08, 0.08);
-    const tierBundleFrac = pt.tier === 0 ? 0 : pt.tier === 1 ? 0.55 : 1.0;
+    const tierBundleFrac = pt.ring === 0 ? 0 : pt.ring === 1 ? 0.55 : 1;
     const baseRingRadius =
-      pt.tier === 0
+      pt.ring === 0
         ? 0
         : STEM_BUNDLE_BASE_RADIUS * tierBundleFrac + random.range(-2.5, 2.5);
 
@@ -296,7 +306,7 @@ function createLayouts(
       height: domeHeight + random.range(-0.02, 0.02),
       stemBaseX: 500 + Math.cos(radialAngle) * baseRingRadius,
       stemBaseZ: 500 + Math.sin(radialAngle) * baseRingRadius,
-      radialShell: (pt.tier === 0 ? 0 : pt.tier) as 0 | 1 | 2,
+      radialShell,
     };
   });
 }

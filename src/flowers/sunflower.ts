@@ -200,7 +200,7 @@ export const sunflowerGenerator: FlowerGenerator = {
     scale: 0.69,
     role: "hero",
     visualWeight: 3,
-    spacingMultiplier: 1.05,
+    spacingMultiplier: 1.18,
     heightOffset: 0.08,
   },
   createMap: createSunflowerMap,

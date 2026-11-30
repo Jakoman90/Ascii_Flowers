@@ -30,8 +30,9 @@ Il generatore può essere scelto tramite query string:
 /?flower=mixed
 ```
 
-`mixed` composes one sunflower hero with sixteen poppies. Species provide their
-own procedural geometry, measured crown size, placement role, and scale profile.
+`mixed` composes one sunflower hero with sixteen secondary poppies and eight
+poppy fillers. Species provide their own procedural geometry, measured crown
+size, placement role, and scale profile.
 
 ## Build
 
@@ -61,7 +62,9 @@ FlowerGenerator → bouquet map → Three.js/WebGL → ImageData → ASCII
 - `src/rendering/asciiRenderer.ts`: conversione del buffer WebGL in ASCII;
 - `src/styles/`: stile dell’interfaccia.
 
-Il bouquet contiene 17 fiori. Il rendering ASCII usa una griglia di
-260 colonne per 155 righe, con una scala di caratteri da `.` a `@`.
+Il bouquet misto contiene 25 fiori; i bouquet di una sola specie ne contengono
+17 per impostazione predefinita. I fiori sono disposti in strati circolari
+adattivi basati sulle dimensioni misurate delle corolle. Il rendering ASCII usa
+una griglia di 260 colonne per 155 righe, con una scala di caratteri da `.` a `@`.
 Il parametro `seed` rende riproducibile una variante, ad esempio
 `/?flower=poppy&seed=48291`.
