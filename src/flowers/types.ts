@@ -29,6 +29,17 @@ export interface StemParameters {
   color: string;
 }
 
+export interface FlowerCenterProfile {
+  radius: number;
+  positionYFactor: number;
+  scale: [number, number, number];
+  color: string;
+  emissive: string;
+  emissiveIntensity: number;
+  stamenColors: readonly string[];
+  stamenCount?: number;
+}
+
 export interface FlowerMap {
   type: string;
   seed: number;
@@ -39,6 +50,8 @@ export interface FlowerMap {
   depth: number;
   petals: PetalParameters[];
   stem: StemParameters;
+  petalLightness?: number;
+  centerProfile?: FlowerCenterProfile;
   animation: FlowerPreset["animation"];
   bouquet?: FlowerMap[];
   sceneOffset?: {

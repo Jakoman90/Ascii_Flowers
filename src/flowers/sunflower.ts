@@ -9,7 +9,7 @@ import type {
 } from "./types.ts";
 
 const SIZE = 1000;
-const PETAL_COUNT = 24;
+const PETAL_COUNT = 32;
 
 function createSunflowerMap(seed: number): FlowerMap {
   const random = new SeededRandom(seed);
@@ -24,17 +24,17 @@ function createSunflowerMap(seed: number): FlowerMap {
       (index * Math.PI * 2) / PETAL_COUNT + random.range(-0.035, 0.035);
     petals.push({
       center: {
-        x: center.x + Math.cos(angle) * random.range(52, 68),
-        y: center.y + Math.sin(angle) * random.range(42, 56),
+        x: center.x + Math.cos(angle) * random.range(62, 74),
+        y: center.y + Math.sin(angle) * random.range(50, 64),
       },
       angle,
-      length: random.range(350, 390),
-      width: random.range(72, 92),
+      length: random.range(300, 340),
+      width: random.range(46, 62),
       visible: true,
       noiseOffset: random.range(0, Math.PI * 2),
       depth: 0.86 + (index % 5) * 0.035,
-      cup: random.range(0.18, 0.32),
-      curl: random.range(0.12, 0.24),
+      cup: random.range(0.24, 0.38),
+      curl: random.range(0.16, 0.3),
       samples: 48,
       edgeNoise: [0.025, 0.012],
     });
@@ -45,8 +45,8 @@ function createSunflowerMap(seed: number): FlowerMap {
     seed,
     center,
     boundingRadius: calculateFlowerBoundingRadius(center, petals),
-    hue: random.range(0.105, 0.145),
-    saturation: 0.92,
+    hue: random.range(0.112, 0.128),
+    saturation: 1,
     depth: 0,
     petals,
     animation: {
@@ -54,6 +54,7 @@ function createSunflowerMap(seed: number): FlowerMap {
       swayAmplitude: 0.018,
       swaySpeed: 0.65,
     },
+    petalLightness: 0.54,
     stem: {
       start: { x: center.x, y: center.y + 72 },
       control1: { x: center.x - 75, y: center.y + 250 },
@@ -61,6 +62,16 @@ function createSunflowerMap(seed: number): FlowerMap {
       end: { x: center.x - 42, y: 955 },
       width: 52,
       color: random.choice(["#3c9e36", "#4caf3b", "#2f8730"]),
+    },
+    centerProfile: {
+      radius: 102,
+      positionYFactor: 0.02,
+      scale: [0.92, 0.26, 0.92],
+      color: "#6b2b10",
+      emissive: "#a84a0c",
+      emissiveIntensity: 0.24,
+      stamenColors: ["#ffe94a", "#ffb21c", "#ffd84a"],
+      stamenCount: 36,
     },
   };
 }

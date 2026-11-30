@@ -171,7 +171,10 @@ function createPetal(
   map: FlowerMap,
   geometryProfile: PetalGeometryProfile,
 ): Mesh {
-  const baseColor = flowerColor(map, 0.48 + petal.depth * 0.22);
+  const baseColor = flowerColor(
+    map,
+    map.petalLightness ?? 0.48 + petal.depth * 0.22,
+  );
   const material = new MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.52,
@@ -394,20 +397,27 @@ export function createFlower(
     const petalMesh = createPetal(petal, map, geometryProfile);
     head.add(petalMesh);
   }
+  const centerProfile = map.centerProfile;
   const centerMaterial = new MeshStandardMaterial({
-    color: new Color("#5b260d"),
-    emissive: new Color("#ff8a00"),
-    emissiveIntensity: 0.28,
+    color: new Color(centerProfile?.color ?? "#5b260d"),
+    emissive: new Color(centerProfile?.emissive ?? "#ff8a00"),
+    emissiveIntensity: centerProfile?.emissiveIntensity ?? 0.28,
     roughness: 0.48,
   });
-  const centerRadius = 72 * scale * WORLD_SCALE;
+  const centerRadius =
+    (centerProfile?.radius ?? 72) * scale * WORLD_SCALE;
   const center = new Mesh(
     new SphereGeometry(centerRadius, 24, 16),
     centerMaterial,
   );
   // Seat the receptacle cleanly inside the petal cup so its underside never protrudes below the petals
-  center.scale.set(0.82, 0.46, 0.74);
-  center.position.set(0, centerRadius * 0.45, 0);
+  center.scale.set(
+    ...(centerProfile?.scale ?? [0.82, 0.46, 0.74]),
+  );
+  const centerPositionY = centerProfile
+    ? centerRadius * centerProfile.positionYFactor
+    : centerRadius * 0.45;
+  center.position.set(0, centerPositionY, 0);
   head.add(center);
   const petalMeshes: Mesh[] = [];
   for (const petalMesh of head.children) {
@@ -415,19 +425,27 @@ export function createFlower(
       petalMeshes.push(petalMesh);
     }
   }
-  for (let index = 0; index < 24; index += 1) {
+  const stamenColors = centerProfile?.stamenColors ?? [
+    "#fff22d",
+    "#ff9619",
+  ];
+  const stamenHeight = centerProfile
+    ? centerPositionY + centerRadius * centerProfile.scale[1] * 0.9
+    : centerRadius * 0.45 + centerRadius * 0.48;
+  const stamenCount = centerProfile?.stamenCount ?? 24;
+  for (let index = 0; index < stamenCount; index += 1) {
     const angle = index * (137.5 * Math.PI / 180);
     const radius = (20 + (index % 7) * 7) * scale * WORLD_SCALE * 0.84;
     const stamen = new Mesh(
       new SphereGeometry((index % 3 === 0 ? 5 : 3.5) * scale * WORLD_SCALE, 8, 6),
       new MeshStandardMaterial({
-        color: index % 2 === 0 ? "#fff22d" : "#ff9619",
+        color: stamenColors[index % stamenColors.length],
         roughness: 0.48,
       }),
     );
     stamen.position.set(
       Math.cos(angle) * radius,
-      centerRadius * 0.45 + centerRadius * 0.48,
+      stamenHeight,
       Math.sin(angle) * radius * 0.62,
     );
     head.add(stamen);
