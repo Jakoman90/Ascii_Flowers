@@ -1,11 +1,21 @@
-import { createBouquetGenerator } from "./bouquet.ts";
+import { createBouquetGenerator, createMixedBouquetGenerator } from "./bouquet.ts";
 import { daisyGenerator } from "./daisy.ts";
 import { poppyGenerator } from "./poppy.ts";
+import { sunflowerGenerator } from "./sunflower.ts";
 import type { FlowerGenerator } from "./types.ts";
+
+const poppyBouquetGenerator = createBouquetGenerator(poppyGenerator);
+const mixedBouquetGenerator = createMixedBouquetGenerator([
+  { generator: sunflowerGenerator, count: 1, role: "hero" },
+  { generator: poppyGenerator, count: 12, role: "secondary" },
+  { generator: daisyGenerator, count: 4, role: "filler" },
+]);
 
 const generators: Record<string, FlowerGenerator> = {
   daisy: daisyGenerator,
-  poppy: createBouquetGenerator(poppyGenerator),
+  mixed: mixedBouquetGenerator,
+  poppy: poppyBouquetGenerator,
+  sunflower: sunflowerGenerator,
 };
 
 export function getFlowerGenerator(type: string): FlowerGenerator {

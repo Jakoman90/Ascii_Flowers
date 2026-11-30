@@ -161,6 +161,13 @@ function renderDaisy(map: FlowerMap, size = SIZE): ImageData {
 
 export const daisyGenerator: FlowerGenerator = {
   type: "daisy",
+  bouquetProfile: {
+    scale: 0.64,
+    role: "filler",
+    visualWeight: 0.8,
+    spacingMultiplier: 0.98,
+    heightOffset: -0.02,
+  },
   createMap: createDaisyMap,
   render: renderDaisy,
 };

@@ -26,7 +26,13 @@ Il generatore può essere scelto tramite query string:
 ```text
 /?flower=poppy
 /?flower=daisy
+/?flower=sunflower
+/?flower=mixed
 ```
+
+`mixed` composes one sunflower hero with poppy secondary flowers and daisy
+fillers. Species provide their own procedural geometry, measured crown size,
+placement role, and scale profile.
 
 ## Build
 
@@ -47,6 +53,8 @@ FlowerGenerator → bouquet map → Three.js/WebGL → ImageData → ASCII
 - `src/main.ts`: avvio dell’app, animazione e interazione;
 - `src/flowers/`: tipi, preset, generazione dei fiori e composizione del
   bouquet. `bouquetConfig.ts` raccoglie i parametri e i preset;
+- `src/flowers/sunflower.ts`: generatore procedurale del girasole;
+- `src/flowers/bouquet.ts`: planner size-aware per bouquet omogenei e misti;
 - `src/rendering/threeBouquetScene.ts`: costruzione della scena e delle mesh
   procedurali;
 - `src/rendering/threeBouquetRenderer.ts`: renderer WebGL, camera, controlli

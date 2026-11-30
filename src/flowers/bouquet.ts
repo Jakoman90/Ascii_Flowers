@@ -27,9 +27,10 @@ import {
 } from "./bouquetConfig.ts";
 import type { BouquetPreset } from "./bouquetConfig.ts";
 import type {
+  BouquetEntry,
+  BouquetFlowerRole,
   FlowerGenerator,
   FlowerMap,
-  FlowerRenderLayer,
   Point,
 } from "./types.ts";
 
@@ -44,17 +45,20 @@ interface BouquetLayout {
   radialShell: 0 | 1 | 2;
 }
 
+interface GeneratedFlower {
+  map: FlowerMap;
+  role: BouquetFlowerRole;
+  visualWeight: number;
+  scale: number;
+  spacingMultiplier: number;
+  heightOffset: number;
+}
+
 function renderBouquet(
   map: FlowerMap,
-  flowerGenerator: FlowerGenerator,
+  generators: ReadonlyMap<string, FlowerGenerator>,
   size = 1000,
 ): ImageData {
-  if (!flowerGenerator.renderLayer) {
-    throw new Error(
-      `Flower generator "${flowerGenerator.type}" must support render layers for bouquets.`,
-    );
-  }
-
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -69,6 +73,12 @@ function renderBouquet(
     (first, second) => first.center.y - second.center.y,
   );
   for (const flower of flowers) {
+    const flowerGenerator = generators.get(flower.type);
+    if (!flowerGenerator?.renderLayer) {
+      throw new Error(
+        `Flower generator "${flower.type}" must support render layers for bouquets.`,
+      );
+    }
     for (const layer of ["stem", "petals", "center"] as const) {
       const layerCanvas = document.createElement("canvas");
       layerCanvas.width = size;
@@ -157,9 +167,13 @@ function translateMap(
 function createLayouts(
   seed: number,
   crownRadii: number[],
+  spacingMultipliers: number[],
   flowerCount = FLOWER_COUNT,
 ): BouquetLayout[] {
   const random = new SeededRandom(seed ^ 0x6d2b79f5);
+  const effectiveRadii = crownRadii.map(
+    (radius, index) => radius * (spacingMultipliers[index] ?? 1),
+  );
 
   const pts: { x: number; y: number; tier: number }[] = [
     { x: 0, y: 0, tier: 0 },
@@ -171,8 +185,8 @@ function createLayouts(
   const countRing2 = Math.max(0, remaining - countRing1);
 
   // Compute an adaptive initial ring radius from the actual crown sizes
-  const centerRadius = crownRadii[0] ?? 120;
-  const ring1Radii = crownRadii.slice(1, 1 + countRing1);
+  const centerRadius = effectiveRadii[0] ?? 120;
+  const ring1Radii = effectiveRadii.slice(1, 1 + countRing1);
   const avgRing1Radius =
     ring1Radii.length > 0
       ? ring1Radii.reduce((s, r) => s + r, 0) / ring1Radii.length
@@ -187,7 +201,7 @@ function createLayouts(
   }
 
   // Outer perimeter: satisfy both radial separation from ring 1 and angular chord spacing along ring 2
-  const ring2Radii = crownRadii.slice(1 + countRing1);
+  const ring2Radii = effectiveRadii.slice(1 + countRing1);
   const avgRing2Radius =
     ring2Radii.length > 0
       ? ring2Radii.reduce((s, r) => s + r, 0) / ring2Radii.length
@@ -224,7 +238,7 @@ function createLayouts(
         const d = Math.hypot(dx, dy) || 0.1;
         // Adaptive required distance from real crown sizes
         const reqDist =
-          (crownRadii[i] + crownRadii[j]) * PACKING_TIGHTNESS + CROWN_GAP;
+          (effectiveRadii[i] + effectiveRadii[j]) * PACKING_TIGHTNESS + CROWN_GAP;
         if (d < reqDist) {
           const force = (reqDist - d) / d;
           fx += dx * force * 0.25;
@@ -505,20 +519,27 @@ function adaptPetalsToCollisions(flowers: FlowerMap[]): void {
   }
 }
 
-export function createBouquetMap(
+function createBouquetMapFromFlowers(
   seed: number,
-  flowerGenerator: FlowerGenerator,
-  flowerCount = FLOWER_COUNT,
+  generatedFlowers: GeneratedFlower[],
   tuningOverride?: Partial<BouquetPreset>,
 ): FlowerMap {
   const activePreset = BOUQUET_PRESETS[SELECTED_BOUQUET_PRESET];
   const tuning: BouquetPreset = { ...activePreset, ...tuningOverride };
+  const roleRank: Record<BouquetFlowerRole, number> = {
+    hero: 0,
+    secondary: 1,
+    filler: 2,
+  };
+  const orderedFlowers = [...generatedFlowers].sort(
+    (first, second) =>
+      roleRank[first.role] - roleRank[second.role] ||
+      second.visualWeight - first.visualWeight,
+  );
+  const flowerCount = orderedFlowers.length;
 
   // === PHASE 1: Generate raw flower maps (un-positioned, at origin) ===
-  const rawFlowers: FlowerMap[] = [];
-  for (let index = 0; index < flowerCount; index += 1) {
-    rawFlowers.push(flowerGenerator.createMap(seed + (index + 1) * 7919));
-  }
+  const rawFlowers = orderedFlowers.map((generated) => generated.map);
 
   // === PHASE 2: Compute closure per flower and crown radius ===
   const closures: number[] = [];
@@ -531,25 +552,30 @@ export function createBouquetMap(
     );
   }
 
-  // Compute crown radii on the SCALED flowers (PETAL_SCALE applied)
+  // Compute crown radii on each species' scaled flowers.
   const crownRadii: number[] = rawFlowers.map((flower, index) => {
-    // Create a temporary scaled copy of petals for radius measurement
+    const scale = orderedFlowers[index].scale;
     const scaledPetals = flower.petals.map((p) => ({
       ...p,
-      length: p.length * PETAL_SCALE,
-      width: p.width * PETAL_SCALE,
+      length: p.length * scale,
+      width: p.width * scale,
     }));
     const tempFlower: FlowerMap = { ...flower, petals: scaledPetals };
     return computeCrownRadius(tempFlower, closures[index]);
   });
 
   // === PHASE 3: Position with adaptive circle-packing ===
-  const layouts = createLayouts(seed, crownRadii, flowerCount).map((layout) => ({
-    ...layout,
-    x: layout.x * tuning.distanceMultiplier,
-    y: layout.y * tuning.distanceMultiplier,
-    stemX: layout.stemX * tuning.distanceMultiplier,
-  }));
+  const layouts = createLayouts(
+    seed,
+    crownRadii,
+    orderedFlowers.map((generated) => generated.spacingMultiplier),
+    flowerCount,
+  ).map((layout) => ({
+      ...layout,
+      x: layout.x * tuning.distanceMultiplier,
+      y: layout.y * tuning.distanceMultiplier,
+      stemX: layout.stemX * tuning.distanceMultiplier,
+    }));
 
   // === PHASE 4: Translate raw flowers into their computed positions ===
   const flowers = layouts.map((layout, index) =>
@@ -557,7 +583,7 @@ export function createBouquetMap(
       rawFlowers[index],
       layout,
       index,
-      PETAL_SCALE,
+      orderedFlowers[index].scale,
     ),
   );
   const stemBaseX = 500;
@@ -611,7 +637,7 @@ export function createBouquetMap(
     }
     flower.sceneOffset = {
       x: 0,
-      y: layout.height,
+      y: layout.height + orderedFlowers[index].heightOffset,
       z: layout.z,
       stemBaseX: layout.stemBaseX,
       stemBaseZ: layout.stemBaseZ,
@@ -638,19 +664,84 @@ export function createBouquetMap(
   };
 }
 
+export function createBouquetMap(
+  seed: number,
+  flowerGenerator: FlowerGenerator,
+  flowerCount = FLOWER_COUNT,
+  tuningOverride?: Partial<BouquetPreset>,
+): FlowerMap {
+  const profile = flowerGenerator.bouquetProfile;
+  const generatedFlowers: GeneratedFlower[] = [];
+  for (let index = 0; index < flowerCount; index += 1) {
+    generatedFlowers.push({
+      map: flowerGenerator.createMap(seed + (index + 1) * 7919),
+      role: profile?.role ?? "secondary",
+      visualWeight: profile?.visualWeight ?? 1,
+      scale: profile?.scale ?? PETAL_SCALE,
+      spacingMultiplier: profile?.spacingMultiplier ?? 1,
+      heightOffset: profile?.heightOffset ?? 0,
+    });
+  }
+  return createBouquetMapFromFlowers(seed, generatedFlowers, tuningOverride);
+}
+
+export function createMixedBouquetMap(
+  seed: number,
+  entries: readonly BouquetEntry[],
+  tuningOverride?: Partial<BouquetPreset>,
+): FlowerMap {
+  const generatedFlowers: GeneratedFlower[] = [];
+  for (const entry of entries) {
+    if (entry.count < 1 || !Number.isInteger(entry.count)) {
+      throw new Error(
+        `Bouquet entry "${entry.generator.type}" must have a positive integer count.`,
+      );
+    }
+    const profile = entry.generator.bouquetProfile;
+    for (let index = 0; index < entry.count; index += 1) {
+      generatedFlowers.push({
+        map: entry.generator.createMap(
+          seed + (generatedFlowers.length + 1) * 7919,
+        ),
+        role: entry.role ?? profile?.role ?? "secondary",
+        visualWeight: profile?.visualWeight ?? 1,
+        scale: profile?.scale ?? PETAL_SCALE,
+        spacingMultiplier: profile?.spacingMultiplier ?? 1,
+        heightOffset: profile?.heightOffset ?? 0,
+      });
+    }
+  }
+  return createBouquetMapFromFlowers(seed, generatedFlowers, tuningOverride);
+}
+
+export function createMixedBouquetGenerator(
+  entries: readonly BouquetEntry[],
+): FlowerGenerator {
+  const generators = new Map<string, FlowerGenerator>();
+  for (const entry of entries) {
+    generators.set(entry.generator.type, entry.generator);
+  }
+  return {
+    type: "mixed-bouquet",
+    createMap: (seed) => createMixedBouquetMap(seed, entries),
+    render: (map, size) => renderBouquet(map, generators, size),
+    renderLayer: (map, layer, size) => {
+      const generator = generators.get(map.type);
+      if (!generator?.renderLayer) {
+        throw new Error(
+          `Flower generator "${map.type}" must support render layers for bouquets.`,
+        );
+      }
+      return generator.renderLayer(map, layer, size);
+    },
+  };
+}
+
 export function createBouquetGenerator(
   flowerGenerator: FlowerGenerator,
   flowerCount = FLOWER_COUNT,
 ): FlowerGenerator {
-  return {
-    type: flowerGenerator.type,
-    createMap: (seed) =>
-      createBouquetMap(seed, flowerGenerator, flowerCount),
-    render: (map, size) => renderBouquet(map, flowerGenerator, size),
-    renderLayer: flowerGenerator.renderLayer
-      ? (map: FlowerMap, layer: FlowerRenderLayer, size?: number) =>
-          flowerGenerator.renderLayer?.(map, layer, size) ??
-          flowerGenerator.render(map, size)
-      : undefined,
-  };
+  return createMixedBouquetGenerator([
+    { generator: flowerGenerator, count: flowerCount },
+  ]);
 }

@@ -55,10 +55,27 @@ export interface FlowerMap {
   };
 }
 
+export type BouquetFlowerRole = "hero" | "secondary" | "filler";
+
+export interface BouquetSpeciesProfile {
+  scale: number;
+  role: BouquetFlowerRole;
+  visualWeight: number;
+  spacingMultiplier: number;
+  heightOffset: number;
+}
+
+export interface BouquetEntry {
+  generator: FlowerGenerator;
+  count: number;
+  role?: BouquetFlowerRole;
+}
+
 export interface FlowerGenerator {
   type: string;
   createMap(seed: number): FlowerMap;
   render(map: FlowerMap, size?: number): ImageData;
+  bouquetProfile?: BouquetSpeciesProfile;
   bouquetCenterScale?: number;
   renderLayer?: (
     map: FlowerMap,
