@@ -197,7 +197,7 @@ function renderSunflower(
 export const sunflowerGenerator: FlowerGenerator = {
   type: "sunflower",
   bouquetProfile: {
-    scale: 0.72,
+    scale: 0.69,
     role: "hero",
     visualWeight: 3,
     spacingMultiplier: 1.05,

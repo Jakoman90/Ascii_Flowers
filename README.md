@@ -30,9 +30,8 @@ Il generatore può essere scelto tramite query string:
 /?flower=mixed
 ```
 
-`mixed` composes one sunflower hero with poppy secondary flowers and daisy
-fillers. Species provide their own procedural geometry, measured crown size,
-placement role, and scale profile.
+`mixed` composes one sunflower hero with sixteen poppies. Species provide their
+own procedural geometry, measured crown size, placement role, and scale profile.
 
 ## Build
 
