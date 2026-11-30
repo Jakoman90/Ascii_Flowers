@@ -6,7 +6,7 @@ import type { FlowerGenerator } from "./types.ts";
 
 const poppyBouquetGenerator = createBouquetGenerator(poppyGenerator);
 const mixedBouquetGenerator = createMixedBouquetGenerator([
-  { generator: sunflowerGenerator, count: 1, role: "hero" },
+  { generator: sunflowerGenerator, count: 2, role: "hero" },
   { generator: poppyGenerator, count: 16, role: "secondary" },
   { generator: poppyGenerator, count: 8, role: "filler" },
 ]);

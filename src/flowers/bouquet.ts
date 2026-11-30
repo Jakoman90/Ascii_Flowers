@@ -155,7 +155,7 @@ function translateMap(
  *
  * "Measure first, then place": each flower's real crown radius (computed from
  * its actual petal geometry and closure angle) determines the minimum distance
- * between centres. Candidate validation enforces:
+ * between centres. Pairwise spacing is calculated as:
  *   reqDist(i,j) = (crownRadii[i] + crownRadii[j]) * PACKING_TIGHTNESS + CROWN_GAP
  *
  * Flowers are grouped into adaptive circular layers. Each layer's radius and
@@ -178,26 +178,65 @@ function createLayouts(
     ring: number;
     positionInRing: number;
   }[] = [
-    { x: 0, y: 0, radius: effectiveRadii[0] ?? 120, ring: 0, positionInRing: 0 },
+    {
+      x: 0,
+      y: 0,
+      radius: effectiveRadii[0] ?? 120,
+      ring: 0,
+      positionInRing: 0,
+    },
   ];
   let nextFlowerIndex = 1;
   let previousRingRadius = 0;
-  let previousRingMaxRadius = effectiveRadii[0] ?? 120;
+  let previousRingAverageRadius = effectiveRadii[0] ?? 120;
   let ring = 1;
 
+  const getFlowerRadialDistance = (radius: number): number =>
+    ring === 1
+      ? ((effectiveRadii[0] ?? 120) + radius) * PACKING_TIGHTNESS + CROWN_GAP
+      : previousRingRadius +
+        (previousRingAverageRadius + radius) * PACKING_TIGHTNESS +
+        CROWN_GAP;
+
+  const getRequiredAngle = (
+    first: { radius: number; radialDistance: number },
+    second: { radius: number; radialDistance: number },
+  ): number => {
+    const requiredDistance =
+      (first.radius + second.radius) * PACKING_TIGHTNESS + CROWN_GAP;
+    const radialDifference = Math.abs(
+      first.radialDistance - second.radialDistance,
+    );
+    if (requiredDistance <= radialDifference) {
+      return 0;
+    }
+
+    const denominator = 2 * first.radialDistance * second.radialDistance;
+    const cosine =
+      (first.radialDistance ** 2 +
+        second.radialDistance ** 2 -
+        requiredDistance ** 2) /
+      denominator;
+    return Math.acos(Math.max(-1, Math.min(1, cosine)));
+  };
+
   while (nextFlowerIndex < flowerCount) {
-    const ringFlowers: { index: number; radius: number }[] = [];
-    let ringMaxRadius = 0;
-    let ringRadius = 0;
+    const ringFlowers: {
+      index: number;
+      radius: number;
+      radialDistance: number;
+    }[] = [];
 
     while (nextFlowerIndex < flowerCount) {
       const radius = effectiveRadii[nextFlowerIndex] ?? 120;
-      const nextRingMaxRadius = Math.max(ringMaxRadius, radius);
-      const nextRingRadius =
-        previousRingRadius +
-        (previousRingMaxRadius + nextRingMaxRadius) * PACKING_TIGHTNESS +
-        CROWN_GAP;
-      const nextRingFlowers = [...ringFlowers, { index: nextFlowerIndex, radius }];
+      const nextRingFlowers = [
+        ...ringFlowers,
+        {
+          index: nextFlowerIndex,
+          radius,
+          radialDistance: getFlowerRadialDistance(radius),
+        },
+      ];
       let requiredAngle = 0;
 
       if (nextRingFlowers.length > 1) {
@@ -205,13 +244,7 @@ function createLayouts(
           const current = nextRingFlowers[index];
           const next =
             nextRingFlowers[(index + 1) % nextRingFlowers.length];
-          const requiredDistance =
-            (current.radius + next.radius) * PACKING_TIGHTNESS + CROWN_GAP;
-          requiredAngle +=
-            2 *
-            Math.asin(
-              Math.min(1, requiredDistance / (2 * nextRingRadius)),
-            );
+          requiredAngle += getRequiredAngle(current, next);
         }
       }
 
@@ -219,9 +252,7 @@ function createLayouts(
         break;
       }
 
-      ringFlowers.push({ index: nextFlowerIndex, radius });
-      ringMaxRadius = nextRingMaxRadius;
-      ringRadius = nextRingRadius;
+      ringFlowers.push(nextRingFlowers[nextRingFlowers.length - 1]);
       nextFlowerIndex += 1;
     }
 
@@ -231,11 +262,9 @@ function createLayouts(
 
     const minimumAngles = ringFlowers.map((flower, index) => {
       const next = ringFlowers[(index + 1) % ringFlowers.length];
-      const requiredDistance =
-        (flower.radius + next.radius) * PACKING_TIGHTNESS + CROWN_GAP;
       return ringFlowers.length === 1
         ? 0
-        : 2 * Math.asin(Math.min(1, requiredDistance / (2 * ringRadius)));
+        : getRequiredAngle(flower, next);
     });
     const angleSteps = [...minimumAngles];
     let remainingAngle =
@@ -262,8 +291,8 @@ function createLayouts(
     for (let index = 0; index < ringFlowers.length; index += 1) {
       const flower = ringFlowers[index];
       placed.push({
-        x: Math.cos(angle) * ringRadius,
-        y: Math.sin(angle) * ringRadius,
+        x: Math.cos(angle) * flower.radialDistance,
+        y: Math.sin(angle) * flower.radialDistance,
         radius: flower.radius,
         ring,
         positionInRing: index,
@@ -271,8 +300,12 @@ function createLayouts(
       angle += angleSteps[index];
     }
 
-    previousRingRadius = ringRadius;
-    previousRingMaxRadius = ringMaxRadius;
+    previousRingRadius =
+      ringFlowers.reduce((sum, flower) => sum + flower.radialDistance, 0) /
+      ringFlowers.length;
+    previousRingAverageRadius =
+      ringFlowers.reduce((sum, flower) => sum + flower.radius, 0) /
+      ringFlowers.length;
     ring += 1;
   }
 
