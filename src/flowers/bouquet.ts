@@ -18,6 +18,7 @@ import {
   ENABLE_SHELL_TUCKING,
   FILLER_HEIGHT_OFFSET,
   FILLER_SCALE_MULTIPLIER,
+  FILLER_SCALE_TIERS,
   FLOWER_COUNT,
   MAX_ADAPTIVE_FLOWERS_PER_ENTRY,
   MAX_TUCK_BEND,
@@ -592,13 +593,14 @@ function buildGeneratedFlower(
   generator: FlowerGenerator,
   tuning: BouquetPreset,
   roleOverride?: BouquetFlowerRole,
+  scaleMultiplierOverride?: number,
 ): GeneratedFlower {
   const profile = generator.bouquetProfile;
   const role = roleOverride ?? profile?.role ?? "secondary";
   const isRoleOverrideFiller = role === "filler" && profile?.role !== "filler";
   const baseScale = profile?.scale ?? PETAL_SCALE;
   const scale = isRoleOverrideFiller
-    ? baseScale * FILLER_SCALE_MULTIPLIER
+    ? baseScale * (scaleMultiplierOverride ?? FILLER_SCALE_MULTIPLIER)
     : baseScale;
   const spacingMultiplier = profile?.spacingMultiplier ?? 1;
   const heightOffset =
@@ -798,16 +800,18 @@ export function createMixedBouquetMap(
     );
     placed.push(
       {
-        x: -Math.cos(baseAngle) * heroDistance * 0.42,
-        y: -Math.sin(baseAngle) * heroDistance * 0.42,
+        x: -Math.cos(baseAngle) * heroDistance * 0.48,
+        y: -Math.sin(baseAngle) * heroDistance * 0.48,
         packingRadius: heroFlowers[0].packingRadius,
       },
       {
-        x: Math.cos(baseAngle) * heroDistance * 0.58,
-        y: Math.sin(baseAngle) * heroDistance * 0.58,
+        x: Math.cos(baseAngle) * heroDistance * 0.52,
+        y: Math.sin(baseAngle) * heroDistance * 0.52,
         packingRadius: heroFlowers[1].packingRadius,
       },
     );
+    heroFlowers[0].heightOffset += 0.04;
+    heroFlowers[1].heightOffset -= 0.02;
     acceptedFlowers.push(...heroFlowers);
   } else {
     for (const hero of heroFlowers) {
@@ -817,7 +821,7 @@ export function createMixedBouquetMap(
     }
   }
 
-  // === Phase 2 & 3: Place secondary then adaptive filler flowers inside targetRadius ===
+  // === Phase 2 & 3: Place secondary then adaptive multi-scale filler flowers flush to targetRadius ===
   const remainingEntries = orderedEntries.filter(
     (entry) =>
       (entry.role ?? entry.generator.bouquetProfile?.role ?? "secondary") !==
@@ -831,35 +835,51 @@ export function createMixedBouquetMap(
         `Bouquet entry "${entry.generator.type}" must have a positive integer count.`,
       );
     }
-    const maxToTry = isAdaptive
+    const effectiveRole =
+      entry.role ?? entry.generator.bouquetProfile?.role ?? "secondary";
+    const isRoleOverrideFiller =
+      effectiveRole === "filler" &&
+      entry.generator.bouquetProfile?.role !== "filler";
+    const scaleTiers: readonly (number | undefined)[] =
+      isAdaptive && isRoleOverrideFiller ? FILLER_SCALE_TIERS : [undefined];
+
+    let placedInEntry = 0;
+    const maxForEntry = isAdaptive
       ? (entry.maxCount ?? MAX_ADAPTIVE_FLOWERS_PER_ENTRY)
       : entry.count!;
 
-    for (let index = 0; index < maxToTry; index += 1) {
-      const candidate = buildGeneratedFlower(
-        seed,
-        generationCounter,
-        entry.generator,
-        tuning,
-        entry.role,
-      );
-      generationCounter += 1;
-      const pos = findBestTangentPosition(
-        placed,
-        candidate.packingRadius,
-        baseAngle,
-      );
+    for (const scaleTier of scaleTiers) {
+      while (placedInEntry < maxForEntry) {
+        const candidate = buildGeneratedFlower(
+          seed,
+          generationCounter,
+          entry.generator,
+          tuning,
+          entry.role,
+          scaleTier,
+        );
+        generationCounter += 1;
+        const pos = findBestTangentPosition(
+          placed,
+          candidate.packingRadius,
+          baseAngle,
+        );
 
-      if (isAdaptive && Math.hypot(pos.x, pos.y) > targetRadius) {
-        break;
+        if (
+          isAdaptive &&
+          Math.hypot(pos.x, pos.y) + candidate.packingRadius > targetRadius
+        ) {
+          break;
+        }
+
+        placed.push({
+          x: pos.x,
+          y: pos.y,
+          packingRadius: candidate.packingRadius,
+        });
+        acceptedFlowers.push(candidate);
+        placedInEntry += 1;
       }
-
-      placed.push({
-        x: pos.x,
-        y: pos.y,
-        packingRadius: candidate.packingRadius,
-      });
-      acceptedFlowers.push(candidate);
     }
   }
 
