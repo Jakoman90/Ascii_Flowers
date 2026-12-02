@@ -65,6 +65,7 @@ export interface FlowerMap {
     repulsionZ?: number;
     tiltScale?: number;
     radialShell?: 0 | 1 | 2;
+    bouquetRadius?: number;
   };
 }
 

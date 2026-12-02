@@ -242,7 +242,8 @@ function computeHeadOutwardTilt(
   const radialX = map.center.x - BOUQUET_CENTER_X;
   const radialZ = map.center.y - BOUQUET_CENTER_Y;
   const radialDistance = Math.hypot(radialX, radialZ);
-  const normDist = Math.min(1, radialDistance / 335);
+  const maxRadius = Math.max(240, map.sceneOffset?.bouquetRadius ?? 335);
+  const normDist = Math.min(1, radialDistance / maxRadius);
   const tiltScale = TILT_SCALE * (map.sceneOffset?.tiltScale ?? 1);
   const outwardTilt = isBouquet
     ? normDist ** 1.15 * MAX_OUTWARD_TILT * tiltScale
