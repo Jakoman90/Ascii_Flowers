@@ -12,8 +12,12 @@ export const CROWN_GAP = 0;
  * light petal shingling across the 3D dome.
  */
 export const PACKING_TIGHTNESS = 0.72;
+/** Target center-placement radius (layout px) when adaptively filling a mixed bouquet. */
+export const TARGET_BOUQUET_RADIUS = 370;
+/** Safety cap for dynamically generated flowers per adaptive entry. */
+export const MAX_ADAPTIVE_FLOWERS_PER_ENTRY = 24;
 /** Scale multiplier applied when a non-filler species is assigned the "filler" role. */
-export const FILLER_SCALE_MULTIPLIER = 0.85;
+export const FILLER_SCALE_MULTIPLIER = 0.78;
 /** Vertical offset applied to filler flowers so they nestle slightly below focal/secondary rims. */
 export const FILLER_HEIGHT_OFFSET = -0.05;
 /** Vertical height rise of the dome from perimeter skirt to center (world units). */

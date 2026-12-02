@@ -81,8 +81,13 @@ export interface BouquetSpeciesProfile {
 
 export interface BouquetEntry {
   generator: FlowerGenerator;
-  count: number;
+  count?: number;
+  maxCount?: number;
   role?: BouquetFlowerRole;
+}
+
+export interface MixedBouquetOptions {
+  targetRadius?: number;
 }
 
 export interface FlowerGenerator {

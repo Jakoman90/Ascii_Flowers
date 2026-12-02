@@ -1,15 +1,19 @@
 import { createBouquetGenerator, createMixedBouquetGenerator } from "./bouquet.ts";
+import { TARGET_BOUQUET_RADIUS } from "./bouquetConfig.ts";
 import { daisyGenerator } from "./daisy.ts";
 import { poppyGenerator } from "./poppy.ts";
 import { sunflowerGenerator } from "./sunflower.ts";
 import type { FlowerGenerator } from "./types.ts";
 
 const poppyBouquetGenerator = createBouquetGenerator(poppyGenerator);
-const mixedBouquetGenerator = createMixedBouquetGenerator([
-  { generator: sunflowerGenerator, count: 2, role: "hero" },
-  { generator: poppyGenerator, count: 16, role: "secondary" },
-  { generator: poppyGenerator, count: 8, role: "filler" },
-]);
+const mixedBouquetGenerator = createMixedBouquetGenerator(
+  [
+    { generator: sunflowerGenerator, count: 2, role: "hero" },
+    { generator: poppyGenerator, role: "secondary" },
+    { generator: poppyGenerator, role: "filler" },
+  ],
+  { targetRadius: TARGET_BOUQUET_RADIUS },
+);
 
 const generators: Record<string, FlowerGenerator> = {
   daisy: daisyGenerator,

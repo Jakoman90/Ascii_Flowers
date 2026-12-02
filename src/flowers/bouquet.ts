@@ -19,11 +19,13 @@ import {
   FILLER_HEIGHT_OFFSET,
   FILLER_SCALE_MULTIPLIER,
   FLOWER_COUNT,
+  MAX_ADAPTIVE_FLOWERS_PER_ENTRY,
   MAX_TUCK_BEND,
   PACKING_TIGHTNESS,
   PETAL_SCALE,
   SELECTED_BOUQUET_PRESET,
   STEM_BUNDLE_BASE_RADIUS,
+  TARGET_BOUQUET_RADIUS,
   TUCK_MARGIN,
 } from "./bouquetConfig.ts";
 import type { BouquetPreset } from "./bouquetConfig.ts";
@@ -32,6 +34,7 @@ import type {
   BouquetFlowerRole,
   FlowerGenerator,
   FlowerMap,
+  MixedBouquetOptions,
   Point,
 } from "./types.ts";
 
@@ -54,6 +57,15 @@ interface GeneratedFlower {
   scale: number;
   spacingMultiplier: number;
   heightOffset: number;
+  closure: number;
+  crownRadius: number;
+  packingRadius: number;
+}
+
+interface PlacedFlower {
+  x: number;
+  y: number;
+  packingRadius: number;
 }
 
 function renderBouquet(
@@ -153,141 +165,122 @@ function translateMap(
   };
 }
 
+function minPairDistance(
+  firstPackingRadius: number,
+  secondPackingRadius: number,
+): number {
+  return firstPackingRadius + secondPackingRadius + CROWN_GAP;
+}
+
+function isValidTangentCandidate(
+  placed: readonly PlacedFlower[],
+  x: number,
+  y: number,
+  candidatePackingRadius: number,
+): boolean {
+  for (const existing of placed) {
+    const dist = Math.hypot(x - existing.x, y - existing.y);
+    if (
+      dist <
+      minPairDistance(existing.packingRadius, candidatePackingRadius) - 1e-2
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
- * Creates optimal flower layouts using hero-first 2D tangent circle packing.
- *
- * 1. Places all "hero" flowers first in the focal region without overlaps.
- * 2. Places "secondary" and "filler" flowers sequentially around all already-placed
- *    flowers using exact two-circle tangent intersections + radial sampling,
- *    strictly enforcing pairwise distance >= (effR[i] + effR[j]) + CROWN_GAP
- *    across EVERY previously placed flower (preventing any cross-species collision)
- *    while greedily minimizing distance to the bouquet center to fill the diameter evenly.
+ * Finds the collision-free position tangent to already-placed flowers that
+ * sits closest to the bouquet center `(0, 0)`, filling interior pockets first.
  */
-function createLayouts(
-  seed: number,
-  crownRadii: number[],
-  spacingMultipliers: number[],
-  roles: BouquetFlowerRole[],
-  flowerCount = FLOWER_COUNT,
-): BouquetLayout[] {
-  const random = new SeededRandom(seed ^ 0x6d2b79f5);
-  const packingRadii = crownRadii.map(
-    (radius, index) =>
-      radius * (spacingMultipliers[index] ?? 1) * PACKING_TIGHTNESS,
-  );
-  const minPairDist = (firstIndex: number, secondIndex: number): number =>
-    (packingRadii[firstIndex] ?? 100) +
-    (packingRadii[secondIndex] ?? 100) +
-    CROWN_GAP;
+function findBestTangentPosition(
+  placed: readonly PlacedFlower[],
+  candidatePackingRadius: number,
+  baseAngle: number,
+): { x: number; y: number } {
+  if (placed.length === 0) {
+    return { x: 0, y: 0 };
+  }
 
-  const placed: { x: number; y: number }[] = [];
-  const baseAngle = random.range(0, Math.PI * 2);
+  const candidates: { x: number; y: number }[] = [];
 
-  const isValidCandidate = (x: number, y: number, candidateIndex: number): boolean => {
-    for (let index = 0; index < placed.length; index += 1) {
-      const dist = Math.hypot(x - placed[index].x, y - placed[index].y);
-      if (dist < minPairDist(index, candidateIndex) - 1e-2) {
-        return false;
-      }
-    }
-    return true;
-  };
-
-  const findBestTangentPosition = (candidateIndex: number): { x: number; y: number } => {
-    const candidates: { x: number; y: number }[] = [];
-
-    // Exact two-circle tangents around every pair of already-placed flowers
-    for (let a = 0; a < placed.length; a += 1) {
-      const ra = minPairDist(a, candidateIndex);
-      for (let b = a + 1; b < placed.length; b += 1) {
-        const rb = minPairDist(b, candidateIndex);
-        const dx = placed[b].x - placed[a].x;
-        const dy = placed[b].y - placed[a].y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 1e-3 || dist >= ra + rb || dist <= Math.abs(ra - rb)) {
-          continue;
-        }
-        const cosAngle = (ra * ra + dist * dist - rb * rb) / (2 * ra * dist);
-        if (cosAngle < -1 || cosAngle > 1) {
-          continue;
-        }
-        const baseDir = Math.atan2(dy, dx);
-        const offsetAngle = Math.acos(Math.max(-1, Math.min(1, cosAngle)));
-        candidates.push(
-          {
-            x: placed[a].x + Math.cos(baseDir + offsetAngle) * ra,
-            y: placed[a].y + Math.sin(baseDir + offsetAngle) * ra,
-          },
-          {
-            x: placed[a].x + Math.cos(baseDir - offsetAngle) * ra,
-            y: placed[a].y + Math.sin(baseDir - offsetAngle) * ra,
-          },
-        );
-      }
-    }
-
-    // Single-circle radial samples (handles 1-flower start and outer perimeter gaps)
-    for (let a = 0; a < placed.length; a += 1) {
-      const ra = minPairDist(a, candidateIndex);
-      for (let step = 0; step < 24; step += 1) {
-        const angle = baseAngle + (step * Math.PI * 2) / 24;
-        candidates.push({
-          x: placed[a].x + Math.cos(angle) * ra,
-          y: placed[a].y + Math.sin(angle) * ra,
-        });
-      }
-    }
-
-    let best: { x: number; y: number } | null = null;
-    let bestScore = Number.POSITIVE_INFINITY;
-    for (const candidate of candidates) {
-      if (!isValidCandidate(candidate.x, candidate.y, candidateIndex)) {
+  for (let a = 0; a < placed.length; a += 1) {
+    const ra = minPairDistance(placed[a].packingRadius, candidatePackingRadius);
+    for (let b = a + 1; b < placed.length; b += 1) {
+      const rb = minPairDistance(
+        placed[b].packingRadius,
+        candidatePackingRadius,
+      );
+      const dx = placed[b].x - placed[a].x;
+      const dy = placed[b].y - placed[a].y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1e-3 || dist >= ra + rb || dist <= Math.abs(ra - rb)) {
         continue;
       }
-      const score = Math.hypot(candidate.x, candidate.y);
-      if (score < bestScore) {
-        bestScore = score;
-        best = candidate;
+      const cosAngle = (ra * ra + dist * dist - rb * rb) / (2 * ra * dist);
+      if (cosAngle < -1 || cosAngle > 1) {
+        continue;
       }
-    }
-
-    if (!best) {
-      throw new Error(`Unable to place bouquet flower at index ${candidateIndex}.`);
-    }
-    return best;
-  };
-
-  // === Phase A: Place hero flowers first ===
-  let heroCount = 0;
-  while (heroCount < flowerCount && roles[heroCount] === "hero") {
-    heroCount += 1;
-  }
-
-  if (flowerCount > 0) {
-    if (heroCount === 2) {
-      const heroDistance = minPairDist(0, 1);
-      placed.push(
+      const baseDir = Math.atan2(dy, dx);
+      const offsetAngle = Math.acos(Math.max(-1, Math.min(1, cosAngle)));
+      candidates.push(
         {
-          x: -Math.cos(baseAngle) * heroDistance * 0.36,
-          y: -Math.sin(baseAngle) * heroDistance * 0.36,
+          x: placed[a].x + Math.cos(baseDir + offsetAngle) * ra,
+          y: placed[a].y + Math.sin(baseDir + offsetAngle) * ra,
         },
         {
-          x: Math.cos(baseAngle) * heroDistance * 0.64,
-          y: Math.sin(baseAngle) * heroDistance * 0.64,
+          x: placed[a].x + Math.cos(baseDir - offsetAngle) * ra,
+          y: placed[a].y + Math.sin(baseDir - offsetAngle) * ra,
         },
       );
-    } else {
-      placed.push({ x: 0, y: 0 });
-      for (let heroIndex = 1; heroIndex < heroCount; heroIndex += 1) {
-        placed.push(findBestTangentPosition(heroIndex));
-      }
     }
   }
 
-  // === Phase B: Fill around placed heroes with secondary and filler flowers ===
-  for (let index = placed.length; index < flowerCount; index += 1) {
-    placed.push(findBestTangentPosition(index));
+  for (let a = 0; a < placed.length; a += 1) {
+    const ra = minPairDistance(placed[a].packingRadius, candidatePackingRadius);
+    for (let step = 0; step < 24; step += 1) {
+      const angle = baseAngle + (step * Math.PI * 2) / 24;
+      candidates.push({
+        x: placed[a].x + Math.cos(angle) * ra,
+        y: placed[a].y + Math.sin(angle) * ra,
+      });
+    }
   }
+
+  let best: { x: number; y: number } | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    if (
+      !isValidTangentCandidate(
+        placed,
+        candidate.x,
+        candidate.y,
+        candidatePackingRadius,
+      )
+    ) {
+      continue;
+    }
+    const score = Math.hypot(candidate.x, candidate.y);
+    if (score < bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+
+  if (!best) {
+    throw new Error("Unable to place bouquet flower without collision.");
+  }
+  return best;
+}
+
+function finalizeLayoutsFromPlaced(
+  seed: number,
+  placed: PlacedFlower[],
+  flowers: readonly GeneratedFlower[],
+): BouquetLayout[] {
+  const random = new SeededRandom(seed ^ 0x6d2b79f5);
+  const heroCount = flowers.filter((flower) => flower.role === "hero").length;
 
   // Gently recenter multi-hero layouts so the dome sits balanced over the stem bundle
   if (heroCount >= 2 && placed.length > 0) {
@@ -312,7 +305,10 @@ function createLayouts(
     let neighborBalance = 0;
     for (let j = 0; j < i; j += 1) {
       const dist = Math.hypot(placed[i].x - placed[j].x, placed[i].y - placed[j].y);
-      if (dist < minPairDist(i, j) * 1.35) {
+      if (
+        dist <
+        minPairDistance(placed[i].packingRadius, placed[j].packingRadius) * 1.35
+      ) {
         neighborBalance += altSigns[j];
       }
     }
@@ -320,14 +316,13 @@ function createLayouts(
   }
 
   const scaledDomeRise = DOME_RISE * Math.min(1.35, Math.max(1, maxPosRadius / 345));
-  const bundleBaseScale = Math.sqrt(Math.max(1, flowerCount) / FLOWER_COUNT);
+  const bundleBaseScale = Math.sqrt(Math.max(1, placed.length) / FLOWER_COUNT);
 
   return placed.map((pt, index) => {
     const posRadius = Math.hypot(pt.x, pt.y);
     const normR = Math.min(1, posRadius / maxPosRadius);
-    // Natural hemispherical dome curve: higher toward the center, sloping smoothly outward
     const baseDomeHeight = scaledDomeRise * (1 - normR ** DOME_EXPONENT) + DOME_BASE_HEIGHT;
-    const isHero = roles[index] === "hero";
+    const isHero = flowers[index].role === "hero";
     const altOffset = isHero
       ? 0.12
       : altSigns[index] * (normR < 0.65 ? 0.14 : 0.12);
@@ -577,81 +572,93 @@ function adaptPetalsToCollisions(flowers: FlowerMap[]): void {
   }
 }
 
-function createBouquetMapFromFlowers(
+function computeFlowerClosure(
+  rawFlower: FlowerMap,
   seed: number,
-  generatedFlowers: GeneratedFlower[],
-  tuningOverride?: Partial<BouquetPreset>,
-): FlowerMap {
-  const activePreset = BOUQUET_PRESETS[SELECTED_BOUQUET_PRESET];
-  const tuning: BouquetPreset = { ...activePreset, ...tuningOverride };
-  const roleRank: Record<BouquetFlowerRole, number> = {
-    hero: 0,
-    secondary: 1,
-    filler: 2,
-  };
-  const orderedFlowers = [...generatedFlowers].sort(
-    (first, second) =>
-      roleRank[first.role] - roleRank[second.role] ||
-      second.visualWeight - first.visualWeight,
+  index: number,
+  tuning: BouquetPreset,
+): number {
+  const flowerSeed = rawFlower.seed ?? (seed + index * 7919);
+  const flowerRandom = new SeededRandom(flowerSeed ^ 0x4f7b2319);
+  return (
+    tuning.closure *
+    (1 + flowerRandom.range(-tuning.closureVariation, tuning.closureVariation))
   );
-  const flowerCount = orderedFlowers.length;
+}
 
-  // === PHASE 1: Generate raw flower maps (un-positioned, at origin) ===
-  const rawFlowers = orderedFlowers.map((generated) => generated.map);
+function buildGeneratedFlower(
+  seed: number,
+  generationIndex: number,
+  generator: FlowerGenerator,
+  tuning: BouquetPreset,
+  roleOverride?: BouquetFlowerRole,
+): GeneratedFlower {
+  const profile = generator.bouquetProfile;
+  const role = roleOverride ?? profile?.role ?? "secondary";
+  const isRoleOverrideFiller = role === "filler" && profile?.role !== "filler";
+  const baseScale = profile?.scale ?? PETAL_SCALE;
+  const scale = isRoleOverrideFiller
+    ? baseScale * FILLER_SCALE_MULTIPLIER
+    : baseScale;
+  const spacingMultiplier = profile?.spacingMultiplier ?? 1;
+  const heightOffset =
+    (profile?.heightOffset ?? 0) +
+    (isRoleOverrideFiller ? FILLER_HEIGHT_OFFSET : 0);
+  const map = generator.createMap(seed + (generationIndex + 1) * 7919);
+  const closure = computeFlowerClosure(map, seed, generationIndex, tuning);
 
-  // === PHASE 2: Compute closure per flower and crown radius ===
-  const closures: number[] = [];
-  for (let index = 0; index < flowerCount; index += 1) {
-    const flowerSeed = rawFlowers[index].seed ?? (seed + index * 7919);
-    const flowerRandom = new SeededRandom(flowerSeed ^ 0x4f7b2319);
-    closures.push(
-      tuning.closure *
-        (1 + flowerRandom.range(-tuning.closureVariation, tuning.closureVariation)),
-    );
-  }
+  const scaledPetals = map.petals.map((p) => ({
+    ...p,
+    length: p.length * scale,
+    width: p.width * scale,
+  }));
+  const crownRadius = computeCrownRadius({ ...map, petals: scaledPetals }, closure);
+  const packingRadius = crownRadius * spacingMultiplier * PACKING_TIGHTNESS;
 
-  // Compute crown radii on each species' scaled flowers.
-  const crownRadii: number[] = rawFlowers.map((flower, index) => {
-    const scale = orderedFlowers[index].scale;
-    const scaledPetals = flower.petals.map((p) => ({
-      ...p,
-      length: p.length * scale,
-      width: p.width * scale,
-    }));
-    const tempFlower: FlowerMap = { ...flower, petals: scaledPetals };
-    return computeCrownRadius(tempFlower, closures[index]);
-  });
+  return {
+    map,
+    role,
+    visualWeight: profile?.visualWeight ?? 1,
+    scale,
+    spacingMultiplier,
+    heightOffset,
+    closure,
+    crownRadius,
+    packingRadius,
+  };
+}
 
-  // === PHASE 3: Position with hero-first 2D tangent circle packing ===
-  const layouts = createLayouts(
-    seed,
-    crownRadii,
-    orderedFlowers.map((generated) => generated.spacingMultiplier),
-    orderedFlowers.map((generated) => generated.role),
-    flowerCount,
-  ).map((layout) => ({
+function assembleBouquetFromPlaced(
+  seed: number,
+  placed: PlacedFlower[],
+  acceptedFlowers: readonly GeneratedFlower[],
+  tuning: BouquetPreset,
+): FlowerMap {
+  const layouts = finalizeLayoutsFromPlaced(seed, placed, acceptedFlowers).map(
+    (layout) => ({
       ...layout,
       x: layout.x * tuning.distanceMultiplier,
       y: layout.y * tuning.distanceMultiplier,
       stemX: layout.stemX * tuning.distanceMultiplier,
       bouquetRadius: layout.bouquetRadius * tuning.distanceMultiplier,
-    }));
+    }),
+  );
 
-  // === PHASE 4: Translate raw flowers into their computed positions ===
   const flowers = layouts.map((layout, index) =>
     translateMap(
-      rawFlowers[index],
+      acceptedFlowers[index].map,
       layout,
       index,
-      orderedFlowers[index].scale,
+      acceptedFlowers[index].scale,
     ),
   );
+  const crownRadii = acceptedFlowers.map((flower) => flower.crownRadius);
   const stemBaseX = 500;
 
-  // Calculate gear-meshing roll angles for each flower
-  const rollAngles = tuning.gearMeshing && ENABLE_GEAR_MESHING
-    ? calculateGearMeshRollAngles(layouts, flowers, crownRadii)
-    : new Array<number>(flowers.length).fill(0);
+  const rollAngles =
+    tuning.gearMeshing && ENABLE_GEAR_MESHING
+      ? calculateGearMeshRollAngles(layouts, flowers, crownRadii)
+      : new Array<number>(flowers.length).fill(0);
 
   for (const [index, flower] of flowers.entries()) {
     const layout = layouts[index];
@@ -666,13 +673,8 @@ function createBouquetMapFromFlowers(
     flower.stem.control1.y = Math.max(flower.stem.control1.y, 620);
     flower.stem.control2.y = Math.max(flower.stem.control2.y, 830);
     flower.stem.end.y = 982;
-    const flowerSeed = flower.seed ?? (seed + index * 7919);
-    const flowerRandom = new SeededRandom(flowerSeed ^ 0x4f7b2319);
-    const flowerClosure =
-      tuning.closure *
-      (1 + flowerRandom.range(-tuning.closureVariation, tuning.closureVariation));
     for (const petal of flower.petals) {
-      petal.corollaClosure = flowerClosure;
+      petal.corollaClosure = acceptedFlowers[index].closure;
     }
     let repulsionX = 0;
     let repulsionZ = 0;
@@ -697,7 +699,7 @@ function createBouquetMapFromFlowers(
     }
     flower.sceneOffset = {
       x: 0,
-      y: layout.height + orderedFlowers[index].heightOffset,
+      y: layout.height + acceptedFlowers[index].heightOffset,
       z: layout.z,
       stemBaseX: layout.stemBaseX,
       stemBaseZ: layout.stemBaseZ,
@@ -731,60 +733,142 @@ export function createBouquetMap(
   flowerCount = FLOWER_COUNT,
   tuningOverride?: Partial<BouquetPreset>,
 ): FlowerMap {
-  const profile = flowerGenerator.bouquetProfile;
-  const generatedFlowers: GeneratedFlower[] = [];
-  for (let index = 0; index < flowerCount; index += 1) {
-    generatedFlowers.push({
-      map: flowerGenerator.createMap(seed + (index + 1) * 7919),
-      role: profile?.role ?? "secondary",
-      visualWeight: profile?.visualWeight ?? 1,
-      scale: profile?.scale ?? PETAL_SCALE,
-      spacingMultiplier: profile?.spacingMultiplier ?? 1,
-      heightOffset: profile?.heightOffset ?? 0,
-    });
-  }
-  return createBouquetMapFromFlowers(seed, generatedFlowers, tuningOverride);
+  return createMixedBouquetMap(
+    seed,
+    [{ generator: flowerGenerator, count: flowerCount }],
+    undefined,
+    tuningOverride,
+  );
 }
 
 export function createMixedBouquetMap(
   seed: number,
   entries: readonly BouquetEntry[],
+  options?: MixedBouquetOptions,
   tuningOverride?: Partial<BouquetPreset>,
 ): FlowerMap {
-  const generatedFlowers: GeneratedFlower[] = [];
-  for (const entry of entries) {
-    if (entry.count < 1 || !Number.isInteger(entry.count)) {
+  const activePreset = BOUQUET_PRESETS[SELECTED_BOUQUET_PRESET];
+  const tuning: BouquetPreset = { ...activePreset, ...tuningOverride };
+  const random = new SeededRandom(seed ^ 0x6d2b79f5);
+  const baseAngle = random.range(0, Math.PI * 2);
+  const targetRadius = options?.targetRadius ?? TARGET_BOUQUET_RADIUS;
+
+  const roleRank: Record<BouquetFlowerRole, number> = {
+    hero: 0,
+    secondary: 1,
+    filler: 2,
+  };
+  const orderedEntries = [...entries].sort(
+    (first, second) =>
+      roleRank[first.role ?? first.generator.bouquetProfile?.role ?? "secondary"] -
+      roleRank[second.role ?? second.generator.bouquetProfile?.role ?? "secondary"],
+  );
+
+  const placed: PlacedFlower[] = [];
+  const acceptedFlowers: GeneratedFlower[] = [];
+  let generationCounter = 0;
+
+  // === Phase 1: Generate & place all hero entries first ===
+  const heroEntries = orderedEntries.filter(
+    (entry) =>
+      (entry.role ?? entry.generator.bouquetProfile?.role ?? "secondary") ===
+      "hero",
+  );
+  const heroFlowers: GeneratedFlower[] = [];
+  for (const entry of heroEntries) {
+    const count = entry.count ?? 1;
+    if (count < 1 || !Number.isInteger(count)) {
       throw new Error(
         `Bouquet entry "${entry.generator.type}" must have a positive integer count.`,
       );
     }
-    const profile = entry.generator.bouquetProfile;
-    for (let index = 0; index < entry.count; index += 1) {
-      const role = entry.role ?? profile?.role ?? "secondary";
-      const isRoleOverrideFiller =
-        role === "filler" && profile?.role !== "filler";
-      const baseScale = profile?.scale ?? PETAL_SCALE;
-      generatedFlowers.push({
-        map: entry.generator.createMap(
-          seed + (generatedFlowers.length + 1) * 7919,
-        ),
-        role,
-        visualWeight: profile?.visualWeight ?? 1,
-        scale: isRoleOverrideFiller
-          ? baseScale * FILLER_SCALE_MULTIPLIER
-          : baseScale,
-        spacingMultiplier: profile?.spacingMultiplier ?? 1,
-        heightOffset:
-          (profile?.heightOffset ?? 0) +
-          (isRoleOverrideFiller ? FILLER_HEIGHT_OFFSET : 0),
-      });
+    for (let index = 0; index < count; index += 1) {
+      heroFlowers.push(
+        buildGeneratedFlower(seed, generationCounter, entry.generator, tuning, "hero"),
+      );
+      generationCounter += 1;
     }
   }
-  return createBouquetMapFromFlowers(seed, generatedFlowers, tuningOverride);
+  heroFlowers.sort((first, second) => second.visualWeight - first.visualWeight);
+
+  if (heroFlowers.length === 2) {
+    const heroDistance = minPairDistance(
+      heroFlowers[0].packingRadius,
+      heroFlowers[1].packingRadius,
+    );
+    placed.push(
+      {
+        x: -Math.cos(baseAngle) * heroDistance * 0.42,
+        y: -Math.sin(baseAngle) * heroDistance * 0.42,
+        packingRadius: heroFlowers[0].packingRadius,
+      },
+      {
+        x: Math.cos(baseAngle) * heroDistance * 0.58,
+        y: Math.sin(baseAngle) * heroDistance * 0.58,
+        packingRadius: heroFlowers[1].packingRadius,
+      },
+    );
+    acceptedFlowers.push(...heroFlowers);
+  } else {
+    for (const hero of heroFlowers) {
+      const pos = findBestTangentPosition(placed, hero.packingRadius, baseAngle);
+      placed.push({ x: pos.x, y: pos.y, packingRadius: hero.packingRadius });
+      acceptedFlowers.push(hero);
+    }
+  }
+
+  // === Phase 2 & 3: Place secondary then adaptive filler flowers inside targetRadius ===
+  const remainingEntries = orderedEntries.filter(
+    (entry) =>
+      (entry.role ?? entry.generator.bouquetProfile?.role ?? "secondary") !==
+      "hero",
+  );
+
+  for (const entry of remainingEntries) {
+    const isAdaptive = entry.count === undefined;
+    if (!isAdaptive && (entry.count! < 1 || !Number.isInteger(entry.count!))) {
+      throw new Error(
+        `Bouquet entry "${entry.generator.type}" must have a positive integer count.`,
+      );
+    }
+    const maxToTry = isAdaptive
+      ? (entry.maxCount ?? MAX_ADAPTIVE_FLOWERS_PER_ENTRY)
+      : entry.count!;
+
+    for (let index = 0; index < maxToTry; index += 1) {
+      const candidate = buildGeneratedFlower(
+        seed,
+        generationCounter,
+        entry.generator,
+        tuning,
+        entry.role,
+      );
+      generationCounter += 1;
+      const pos = findBestTangentPosition(
+        placed,
+        candidate.packingRadius,
+        baseAngle,
+      );
+
+      if (isAdaptive && Math.hypot(pos.x, pos.y) > targetRadius) {
+        break;
+      }
+
+      placed.push({
+        x: pos.x,
+        y: pos.y,
+        packingRadius: candidate.packingRadius,
+      });
+      acceptedFlowers.push(candidate);
+    }
+  }
+
+  return assembleBouquetFromPlaced(seed, placed, acceptedFlowers, tuning);
 }
 
 export function createMixedBouquetGenerator(
   entries: readonly BouquetEntry[],
+  options?: MixedBouquetOptions,
 ): FlowerGenerator {
   const generators = new Map<string, FlowerGenerator>();
   for (const entry of entries) {
@@ -792,7 +876,7 @@ export function createMixedBouquetGenerator(
   }
   return {
     type: "mixed-bouquet",
-    createMap: (seed) => createMixedBouquetMap(seed, entries),
+    createMap: (seed) => createMixedBouquetMap(seed, entries, options),
     render: (map, size) => renderBouquet(map, generators, size),
     renderLayer: (map, layer, size) => {
       const generator = generators.get(map.type);
