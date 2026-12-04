@@ -55,7 +55,6 @@ interface BouquetLayout {
 interface GeneratedFlower {
   map: FlowerMap;
   role: BouquetFlowerRole;
-  visualWeight: number;
   scale: number;
   spacingMultiplier: number;
   heightOffset: number;
@@ -172,6 +171,13 @@ function minPairDistance(
   secondPackingRadius: number,
 ): number {
   return firstPackingRadius + secondPackingRadius + CROWN_GAP;
+}
+
+function shuffleInPlace<T>(items: T[], random: SeededRandom): void {
+  for (let index = items.length - 1; index > 0; index -= 1) {
+    const swapIndex = random.integer(0, index + 1);
+    [items[index], items[swapIndex]] = [items[swapIndex], items[index]];
+  }
 }
 
 function isValidTangentCandidate(
@@ -623,7 +629,6 @@ function buildGeneratedFlower(
   return {
     map,
     role,
-    visualWeight: profile?.visualWeight ?? 1,
     scale,
     spacingMultiplier,
     heightOffset,
@@ -794,7 +799,7 @@ export function createMixedBouquetMap(
       generationCounter += 1;
     }
   }
-  heroFlowers.sort((first, second) => second.visualWeight - first.visualWeight);
+  shuffleInPlace(heroFlowers, random);
 
   if (heroFlowers.length === 2) {
     const heroDistance = minPairDistance(
@@ -824,42 +829,64 @@ export function createMixedBouquetMap(
     }
   }
 
-  // === Phase 2 & 3: Place secondary then adaptive multi-scale filler flowers flush to targetRadius ===
+  // === Phase 2 & 3: Place secondary then filler flowers flush to targetRadius ===
   const remainingEntries = orderedEntries.filter(
     (entry) =>
       (entry.role ?? entry.generator.bouquetProfile?.role ?? "secondary") !==
       "hero",
   );
 
-  for (const entry of remainingEntries) {
-    const isAdaptive = entry.count === undefined;
-    if (!isAdaptive && (entry.count! < 1 || !Number.isInteger(entry.count!))) {
-      throw new Error(
-        `Bouquet entry "${entry.generator.type}" must have a positive integer count.`,
-      );
-    }
-    const effectiveRole =
-      entry.role ?? entry.generator.bouquetProfile?.role ?? "secondary";
-    const isRoleOverrideFiller =
-      effectiveRole === "filler" &&
-      entry.generator.bouquetProfile?.role !== "filler";
-    const scaleTiers: readonly (number | undefined)[] =
-      isAdaptive && isRoleOverrideFiller ? FILLER_SCALE_TIERS : [undefined];
+  for (const placementRole of ["secondary", "filler"] as const) {
+    const entryStates = remainingEntries
+      .filter(
+        (entry) =>
+          (entry.role ?? entry.generator.bouquetProfile?.role ?? "secondary") ===
+          placementRole,
+      )
+      .map((entry) => {
+        const isAdaptive = entry.count === undefined;
+        if (
+          !isAdaptive &&
+          (entry.count! < 1 || !Number.isInteger(entry.count!))
+        ) {
+          throw new Error(
+            `Bouquet entry "${entry.generator.type}" must have a positive integer count.`,
+          );
+        }
+        const isRoleOverrideFiller =
+          placementRole === "filler" &&
+          entry.generator.bouquetProfile?.role !== "filler";
+        const scaleTiers: readonly (number | undefined)[] =
+          isAdaptive && isRoleOverrideFiller ? FILLER_SCALE_TIERS : [undefined];
+        const maxForEntry = isAdaptive
+          ? (entry.maxCount ?? MAX_ADAPTIVE_FLOWERS_PER_ENTRY)
+          : entry.count!;
 
-    let placedInEntry = 0;
-    const maxForEntry = isAdaptive
-      ? (entry.maxCount ?? MAX_ADAPTIVE_FLOWERS_PER_ENTRY)
-      : entry.count!;
+        return {
+          entry,
+          isAdaptive,
+          maxForEntry,
+          scaleTiers,
+          scaleTierIndex: 0,
+          placedInEntry: 0,
+          done: maxForEntry < 1,
+        };
+      });
 
-    for (const scaleTier of scaleTiers) {
-      while (placedInEntry < maxForEntry) {
+    while (entryStates.some((state) => !state.done)) {
+      let madeProgress = false;
+      const blockedEntries: typeof entryStates = [];
+      const turnOrder = entryStates.filter((state) => !state.done);
+      shuffleInPlace(turnOrder, random);
+
+      for (const state of turnOrder) {
         const candidate = buildGeneratedFlower(
           seed,
           generationCounter,
-          entry.generator,
+          state.entry.generator,
           tuning,
-          entry.role,
-          scaleTier,
+          state.entry.role,
+          state.scaleTiers[state.scaleTierIndex],
         );
         generationCounter += 1;
         const pos = findBestTangentPosition(
@@ -869,10 +896,11 @@ export function createMixedBouquetMap(
         );
 
         if (
-          isAdaptive &&
+          state.isAdaptive &&
           Math.hypot(pos.x, pos.y) + candidate.packingRadius > targetRadius
         ) {
-          break;
+          blockedEntries.push(state);
+          continue;
         }
 
         placed.push({
@@ -881,7 +909,28 @@ export function createMixedBouquetMap(
           packingRadius: candidate.packingRadius,
         });
         acceptedFlowers.push(candidate);
-        placedInEntry += 1;
+        state.placedInEntry += 1;
+        madeProgress = true;
+        if (state.placedInEntry >= state.maxForEntry) {
+          state.done = true;
+        }
+      }
+
+      if (madeProgress) {
+        continue;
+      }
+
+      let advancedScaleTier = false;
+      for (const state of blockedEntries) {
+        if (state.scaleTierIndex + 1 < state.scaleTiers.length) {
+          state.scaleTierIndex += 1;
+          advancedScaleTier = true;
+        } else {
+          state.done = true;
+        }
+      }
+      if (!advancedScaleTier) {
+        break;
       }
     }
   }
