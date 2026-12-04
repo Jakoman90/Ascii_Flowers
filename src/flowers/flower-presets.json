@@ -2,10 +2,25 @@
   "poppy": {
     "type": "poppy",
     "palette": {
-      "hueRange": [[0.0, 0.07], [0.97, 1.0]],
-      "saturation": 0.88,
-      "value": 0.72,
-      "edgeSaturation": 0.72
+      "petalColors": [
+        {
+          "name": "Classic Scarlet Red",
+          "hex": "#FF0000",
+          "emissiveIntensity": 1.5
+        },
+        {
+          "name": "California Poppy Orange",
+          "hex": "#FF9900",
+          "emissiveIntensity": 1.2
+        },
+        { "name": "Shirley Pastel Pink", "hex": "#F49AC1" },
+        { "name": "Coral Salmon", "hex": "#FA8072" },
+        { "name": "Papery Ivory White", "hex": "#F5F4F1" }
+      ],
+      "innerPetalColor": {
+        "name": "Deep Crimson Center",
+        "hex": "#8B0000"
+      }
     },
     "petalStyle": {
       "count": 6,

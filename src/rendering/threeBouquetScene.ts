@@ -171,12 +171,16 @@ function createPetal(
   map: FlowerMap,
   geometryProfile: PetalGeometryProfile,
 ): Mesh {
-  const baseColor = flowerColor(
-    map,
-    map.petalLightness ?? 0.48 + petal.depth * 0.22,
-  );
+  const baseColor = map.petalColor
+    ? new Color(map.petalColor)
+    : flowerColor(map, map.petalLightness ?? 0.48 + petal.depth * 0.22);
+  const innerColor = map.innerPetalColor
+    ? new Color(map.innerPetalColor)
+    : baseColor;
   const material = new MeshStandardMaterial({
     vertexColors: true,
+    emissive: baseColor,
+    emissiveIntensity: map.petalEmissiveIntensity ?? 0,
     roughness: 0.52,
     metalness: 0.02,
     side: DoubleSide,
@@ -198,10 +202,12 @@ function createPetal(
       const radialLum = 0.82 + 0.26 * (axial ** 1.3);
       const edgeLum = 1 + (Math.abs(across) ** 2.2) * 0.18;
       const factor = Math.min(1.4, radialLum * edgeLum);
+      const innerBlend = 1 - smoothstep(Math.min(1, axial / 0.2));
+      const vertexColor = baseColor.clone().lerp(innerColor, innerBlend);
       colors.push(
-        Math.min(1, baseColor.r * factor),
-        Math.min(1, baseColor.g * factor),
-        Math.min(1, baseColor.b * factor),
+        Math.min(1, vertexColor.r * factor),
+        Math.min(1, vertexColor.g * factor),
+        Math.min(1, vertexColor.b * factor),
       );
     }
   }

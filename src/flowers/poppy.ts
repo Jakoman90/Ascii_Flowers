@@ -10,7 +10,28 @@ import flowerPresets from "./flower-presets.json";
 import type { FlowerPreset } from "./types.ts";
 
 const SIZE = 1000;
-const POPPY_PRESET = flowerPresets.poppy as FlowerPreset;
+type Rgb = [number, number, number];
+
+function numberPair(values: number[], field: string): [number, number] {
+  const [first, second] = values;
+  if (values.length !== 2 || first === undefined || second === undefined) {
+    throw new Error(`Poppy preset field "${field}" must contain two numbers.`);
+  }
+  return [first, second];
+}
+
+const POPPY_PRESET: FlowerPreset = {
+  ...flowerPresets.poppy,
+  petalStyle: {
+    ...flowerPresets.poppy.petalStyle,
+    edgeNoise: numberPair(
+      flowerPresets.poppy.petalStyle.edgeNoise,
+      "petalStyle.edgeNoise",
+    ),
+    curl: numberPair(flowerPresets.poppy.petalStyle.curl, "petalStyle.curl"),
+    cup: numberPair(flowerPresets.poppy.petalStyle.cup, "petalStyle.cup"),
+  },
+};
 
 function rotate(point: Point, angle: number): Point {
   const cosine = Math.cos(angle);
@@ -25,31 +46,41 @@ function clamp(value: number, min = 0, max = 1): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function hsvToRgb(hue: number, saturation: number, value: number): string {
-  const [red, green, blue] = hsvToRgbValues(hue, saturation, value);
-  return `rgb(${Math.round(red * 255)} ${Math.round(green * 255)} ${Math.round(blue * 255)})`;
+function hexToRgb(hex: string): Rgb {
+  if (!/^#[\da-f]{6}$/i.test(hex)) {
+    throw new Error(`Invalid poppy petal color: ${hex}`);
+  }
+  const value = Number.parseInt(hex.slice(1), 16);
+  return [
+    ((value >> 16) & 0xff) / 255,
+    ((value >> 8) & 0xff) / 255,
+    (value & 0xff) / 255,
+  ];
 }
 
-function hsvToRgbValues(
-  hue: number,
-  saturation: number,
-  value: number,
-): [number, number, number] {
-  const sector = (hue * 6) % 6;
-  const index = Math.floor(sector);
-  const fraction = sector - index;
-  const p = value * (1 - saturation);
-  const q = value * (1 - saturation * fraction);
-  const t = value * (1 - saturation * (1 - fraction));
-  const colors: [number, number, number][] = [
-    [value, t, p],
-    [q, value, p],
-    [p, value, t],
-    [p, q, value],
-    [t, p, value],
-    [value, p, q],
-  ];
-  return colors[(index + 6) % 6];
+function rgbToHsl([red, green, blue]: Rgb): [number, number] {
+  const maximum = Math.max(red, green, blue);
+  const minimum = Math.min(red, green, blue);
+  const delta = maximum - minimum;
+  const lightness = (maximum + minimum) / 2;
+  let hue = 0;
+  let saturation = 0;
+
+  if (delta > 0) {
+    saturation = delta / (1 - Math.abs(2 * lightness - 1));
+    if (maximum === red) {
+      hue = ((green - blue) / delta) % 6;
+    } else if (maximum === green) {
+      hue = (blue - red) / delta + 2;
+    } else {
+      hue = (red - green) / delta + 4;
+    }
+    hue /= 6;
+    if (hue < 0) {
+      hue += 1;
+    }
+  }
+  return [hue, saturation];
 }
 
 type Vector3 = [number, number, number];
@@ -173,9 +204,11 @@ function createPetalPolygon(petal: PetalParameters): Point[] {
 function drawPetal(
   context: CanvasRenderingContext2D,
   petal: PetalParameters,
-  hue: number,
-  saturationMultiplier: number,
+  petalColor: string,
+  innerPetalColor: string,
 ): void {
+  const outerRgb = hexToRgb(petalColor);
+  const innerRgb = hexToRgb(innerPetalColor);
   const polygon = createPetalPolygon(petal);
   drawPetalShadow(context, polygon, petal.depth);
   context.save();
@@ -244,8 +277,6 @@ function drawPetal(
         ) *
         (0.82 + 0.18 * Math.sin(petal.noiseOffset + localY * 0.025));
       const direction = 0.5 + 0.5 * Math.cos(petal.angle - 0.7);
-      const bodyHue =
-        (hue + 0.018 * axial + 0.008 * foldWave + 0.008 * direction) % 1;
       const normal = petalNormal(petal, localX, localY);
       const volumeLight = surfaceLighting(normal, 0.65);
       const value = clamp(
@@ -260,20 +291,24 @@ function drawPetal(
         0.16,
         1,
       );
-      const saturation = clamp(
-        (0.98 - 0.14 * axial + 0.05 * baseStain) * saturationMultiplier,
-      );
-      let [red, green, blue] = hsvToRgbValues(bodyHue, saturation, value);
+      const innerBlendProgress = clamp(1 - axial / 0.2);
+      const innerBlend =
+        innerBlendProgress ** 2 * (3 - 2 * innerBlendProgress);
+      const baseRed =
+        outerRgb[0] * (1 - innerBlend) + innerRgb[0] * innerBlend;
+      const baseGreen =
+        outerRgb[1] * (1 - innerBlend) + innerRgb[1] * innerBlend;
+      const baseBlue =
+        outerRgb[2] * (1 - innerBlend) + innerRgb[2] * innerBlend;
+      let red = baseRed * value;
+      let green = baseGreen * value;
+      let blue = baseBlue * value;
       let edge = clamp((1 - across - 0.68) / 0.32) ** 0.7;
       edge = Math.max(edge, clamp((axial - 0.86) / 0.14));
-      const edgeColor = hsvToRgbValues(
-        (hue + 0.025) % 1,
-        0.72 * saturationMultiplier,
-        Math.min(1, petal.depth + 0.18),
-      );
-      red = red * (1 - edge) + edgeColor[0] * edge;
-      green = green * (1 - edge) + edgeColor[1] * edge;
-      blue = blue * (1 - edge) + edgeColor[2] * edge;
+      const edgeValue = Math.min(1, petal.depth + 0.18);
+      red = red * (1 - edge) + outerRgb[0] * edgeValue * edge;
+      green = green * (1 - edge) + outerRgb[1] * edgeValue * edge;
+      blue = blue * (1 - edge) + outerRgb[2] * edgeValue * edge;
       const highlight = clamp((light - 0.62) / 0.38) ** 1.7 * (0.35 + 0.65 * (1 - baseStain));
       const offset = (y * width + x) * 4;
       pixels.data[offset] = Math.round(Math.min(1, red * (1 + 0.2 * highlight)) * 255);
@@ -297,18 +332,10 @@ function drawPetal(
     context.lineTo(point.x, point.y);
   }
   context.closePath();
-  context.strokeStyle = hsvToRgb(
-    hue,
-    0.92 * saturationMultiplier,
-    0.34 * petal.depth,
-  );
+  context.strokeStyle = petalColor;
   context.lineWidth = 3;
   context.stroke();
-  context.strokeStyle = hsvToRgb(
-    (hue + 0.025) % 1,
-    0.72 * saturationMultiplier,
-    0.9,
-  );
+  context.strokeStyle = petalColor;
   context.globalAlpha = 0.35;
   context.lineWidth = 2;
   context.beginPath();
@@ -331,16 +358,15 @@ export function createPoppyMap(
     x: random.range(480, 520),
     y: random.range(400, 450),
   };
-  const hueRange = random.choice(preset.palette.hueRange);
-  const hue = random.range(hueRange[0], hueRange[1]);
-  const color = random.choice([
-    { hue: 0.055, saturation: 1 },
-    { hue: 0.14, saturation: 0.92 },
-    { hue: 0, saturation: 1 },
-    { hue: 0.92, saturation: 0.78 },
-    { hue: 0.12, saturation: 0.08 },
-    { hue: 0.78, saturation: 0.78 },
-  ]);
+  const petalColors = preset.palette.petalColors;
+  const innerPetalColor = preset.palette.innerPetalColor;
+  if (!petalColors?.length || !innerPetalColor) {
+    throw new Error(
+      'Poppy preset must define petal colors and an inner petal color.',
+    );
+  }
+  const petalColor = random.choice(petalColors);
+  const [hue, saturation] = rgbToHsl(hexToRgb(petalColor.hex));
   const baseLength = random.range(220, 238);
   const baseWidth = random.range(150, 166);
   const baseCup = random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]);
@@ -375,9 +401,12 @@ export function createPoppyMap(
     seed,
     center,
     boundingRadius: calculateFlowerBoundingRadius(center, petals),
-    hue: color.hue + hue * 0.03,
-    saturation: color.saturation,
+    hue,
+    saturation,
     depth: 0,
+    petalColor: petalColor.hex,
+    innerPetalColor: innerPetalColor.hex,
+    petalEmissiveIntensity: petalColor.emissiveIntensity ?? 0,
     petals,
     animation: preset.animation,
     stem: {
@@ -525,11 +554,14 @@ export function renderPoppy(
     drawStem(context, map);
   }
   if (layer === "petals" || layer === "all") {
+    if (!map.petalColor || !map.innerPetalColor) {
+      throw new Error("Poppy map must define its petal colors.");
+    }
     for (const petal of map.petals) {
       if (petal.visible === false) {
         continue;
       }
-      drawPetal(context, petal, map.hue, map.saturation);
+      drawPetal(context, petal, map.petalColor, map.innerPetalColor);
     }
   }
   if (layer === "center" || layer === "all") {

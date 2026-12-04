@@ -32,6 +32,8 @@ riproducibile una variante:
 Il bouquet usa girasoli come fiori principali e papaveri come fiori di
 riempimento. Le specie forniscono la propria geometria procedurale, dimensione
 misurata della corolla, ruolo di composizione e profilo di scala.
+La palette dei papaveri è definita in `src/flowers/flower-presets.json`, con
+cinque colori esterni e il cremisi `#8B0000` sfumato verso la base dei petali.
 
 ## Build
 

@@ -31,7 +31,11 @@ function createDaisyMap(seed: number): FlowerMap {
     x: random.range(480, 520),
     y: random.range(360, 420),
   };
-  const hueRange = random.choice(DAISY_PRESET.palette.hueRange);
+  const hueRanges = DAISY_PRESET.palette.hueRange;
+  if (!hueRanges?.length) {
+    throw new Error("Daisy preset must define at least one hue range.");
+  }
+  const hueRange = random.choice(hueRanges);
   const petals = [];
 
   for (let index = 0; index < DAISY_PRESET.petalStyle.count; index += 1) {

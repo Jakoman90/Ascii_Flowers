@@ -50,6 +50,9 @@ export interface FlowerMap {
   depth: number;
   petals: PetalParameters[];
   stem: StemParameters;
+  petalColor?: string;
+  innerPetalColor?: string;
+  petalEmissiveIntensity?: number;
   petalLightness?: number;
   centerProfile?: FlowerCenterProfile;
   animation: FlowerPreset["animation"];
@@ -108,10 +111,19 @@ export type FlowerRenderLayer = "stem" | "petals" | "center" | "all";
 export interface FlowerPreset {
   type: string;
   palette: {
-    hueRange: [number, number][];
-    saturation: number;
-    value: number;
-    edgeSaturation: number;
+    hueRange?: [number, number][];
+    saturation?: number;
+    value?: number;
+    edgeSaturation?: number;
+    petalColors?: readonly {
+      name: string;
+      hex: string;
+      emissiveIntensity?: number;
+    }[];
+    innerPetalColor?: {
+      name: string;
+      hex: string;
+    };
   };
   petalStyle: {
     count: number;
