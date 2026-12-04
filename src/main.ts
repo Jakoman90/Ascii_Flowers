@@ -1,4 +1,4 @@
-import { getFlowerGenerator } from "./flowers/registry.ts";
+import { bouquetGenerator } from "./flowers/registry.ts";
 import { SeededRandom } from "./flowers/random.ts";
 import { AsciiRenderer } from "./rendering/asciiRenderer.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
@@ -12,17 +12,12 @@ if (!root) {
 const appRoot = root;
 
 function main(): void {
-  const requestedType =
-    new URLSearchParams(window.location.search).get("flower") ?? "poppy";
-  const requestedSeed = Number.parseInt(
-    new URLSearchParams(window.location.search).get("seed") ?? "",
-    10,
-  );
+  const query = new URLSearchParams(window.location.search);
+  const requestedSeed = Number.parseInt(query.get("seed") ?? "", 10);
   const seed = Number.isFinite(requestedSeed)
     ? requestedSeed
     : new SeededRandom(Date.now()).integer(0, 0xffffffff);
-  const generator = getFlowerGenerator(requestedType);
-  const flower = generator.createMap(seed);
+  const flower = bouquetGenerator.createMap(seed);
   const threeRenderer = new ThreeBouquetRenderer(flower, 1024, 768);
   const displayCanvas = document.createElement("canvas");
   const displayContext = displayCanvas.getContext("2d");

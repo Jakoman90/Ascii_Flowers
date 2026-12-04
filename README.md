@@ -21,18 +21,17 @@ Avvia il server Vite:
 npm.cmd run dev
 ```
 
-Il generatore può essere scelto tramite query string:
+La pagina mostra sempre il bouquet misto. La composizione può essere
+modificata in `src/flowers/registry.ts`; il parametro `seed` rende
+riproducibile una variante:
 
 ```text
-/?flower=poppy
-/?flower=daisy
-/?flower=sunflower
-/?flower=mixed
+/?seed=48291
 ```
 
-`mixed` composes one sunflower hero with sixteen secondary poppies and eight
-poppy fillers. Species provide their own procedural geometry, measured crown
-size, placement role, and scale profile.
+Il bouquet usa girasoli come fiori principali e papaveri come fiori di
+riempimento. Le specie forniscono la propria geometria procedurale, dimensione
+misurata della corolla, ruolo di composizione e profilo di scala.
 
 ## Build
 
@@ -62,9 +61,6 @@ FlowerGenerator → bouquet map → Three.js/WebGL → ImageData → ASCII
 - `src/rendering/asciiRenderer.ts`: conversione del buffer WebGL in ASCII;
 - `src/styles/`: stile dell’interfaccia.
 
-Il bouquet misto contiene 25 fiori; i bouquet di una sola specie ne contengono
-17 per impostazione predefinita. I fiori sono disposti in strati circolari
-adattivi basati sulle dimensioni misurate delle corolle. Il rendering ASCII usa
-una griglia di 260 colonne per 155 righe, con una scala di caratteri da `.` a `@`.
-Il parametro `seed` rende riproducibile una variante, ad esempio
-`/?flower=poppy&seed=48291`.
+I fiori sono disposti in strati circolari adattivi basati sulle dimensioni
+misurate delle corolle. Il rendering ASCII usa una griglia di 260 colonne per
+155 righe, con una scala di caratteri da `.` a `@`.
