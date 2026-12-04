@@ -1,26 +1,28 @@
 {
   "poppy": {
     "type": "poppy",
+    "description": "Toni caldi, saturi e traslucidi con forte contrasto al centro",
     "palette": {
-      "petalColors": [
+      "variants": [
         {
-          "name": "Classic Scarlet Red",
-          "hex": "#FF0000",
-          "emissiveIntensity": 1.5
+          "name": "Scarlet Red (Principale)",
+          "weight": 0.75,
+          "petalBase": "#B81D00",
+          "petalMain": "#E62E00",
+          "petalTip": "#FF5722",
+          "centerCore": "#1A1114",
+          "centerStamen": "#3D2B32"
         },
         {
-          "name": "California Poppy Orange",
-          "hex": "#FF9900",
-          "emissiveIntensity": 1.2
-        },
-        { "name": "Shirley Pastel Pink", "hex": "#F49AC1" },
-        { "name": "Coral Salmon", "hex": "#FA8072" },
-        { "name": "Papery Ivory White", "hex": "#F5F4F1" }
-      ],
-      "innerPetalColor": {
-        "name": "Deep Crimson Center",
-        "hex": "#8B0000"
-      }
+          "name": "Vibrant Orange (Secondario)",
+          "weight": 0.25,
+          "petalBase": "#D94E00",
+          "petalMain": "#FF6D1A",
+          "petalTip": "#FF9E5E",
+          "centerCore": "#1F1418",
+          "centerStamen": "#4A353D"
+        }
+      ]
     },
     "petalStyle": {
       "count": 6,
@@ -33,6 +35,47 @@
       "rotationSpeed": 0.08,
       "swayAmplitude": 0.035,
       "swaySpeed": 0.9
+    }
+  },
+  "tulip": {
+    "type": "tulip",
+    "description": "Toni luminosi e cerosi con gradiente netto dalla base alla punta per staccare dai papaveri",
+    "palette": {
+      "variants": [
+        {
+          "name": "Saffron Yellow (Consigliato - alto contrasto)",
+          "weight": 0.45,
+          "petalBase": "#D98A00",
+          "petalMain": "#F5B800",
+          "petalTip": "#FFE066"
+        },
+        {
+          "name": "Cream Ivory (Bilanciamento neutro)",
+          "weight": 0.35,
+          "petalBase": "#DCD3BA",
+          "petalMain": "#F5EFE0",
+          "petalTip": "#FFFDF7"
+        },
+        {
+          "name": "Soft Coral Pink (Armonia calda)",
+          "weight": 0.2,
+          "petalBase": "#D96B7E",
+          "petalMain": "#F593A4",
+          "petalTip": "#FFD1DA"
+        }
+      ]
+    },
+    "petalStyle": {
+      "count": 6,
+      "samples": 48,
+      "edgeNoise": [0.018, 0.008],
+      "curl": [0.18, 0.28],
+      "cup": [0.85, 1.05]
+    },
+    "animation": {
+      "rotationSpeed": 0.025,
+      "swayAmplitude": 0.015,
+      "swaySpeed": 0.55
     }
   },
   "daisy": {

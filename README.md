@@ -28,18 +28,17 @@ La pagina mostra il bouquet misto. La composizione può essere modificata in
 /?seed=48291
 ```
 
-La bozza standalone del tulipano, non ancora inserita nel bouquet, è disponibile
-con `flower=tulip`:
+La preview standalone del tulipano è disponibile con `flower=tulip`; senza il
+parametro, la generazione del bouquet include anche i tulipani:
 
 ```text
 /?flower=tulip&seed=48291
 ```
 
-Il bouquet usa girasoli come fiori principali e papaveri come fiori di
-riempimento. Le specie forniscono la propria geometria procedurale, dimensione
-misurata della corolla, ruolo di composizione e profilo di scala.
-La palette dei papaveri è definita in `src/flowers/flower-presets.json`, con
-cinque colori esterni e il cremisi `#8B0000` sfumato verso la base dei petali.
+Il bouquet usa girasoli come fiori principali, tulipani come fiori secondari e
+papaveri sia secondari sia di riempimento. Le varianti colore e i relativi pesi
+sono definiti in `src/flowers/flower-presets.json`; ogni tulipano riceve inoltre
+una micro-variazione cromatica deterministica legata al seed.
 
 ## Build
 

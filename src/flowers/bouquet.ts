@@ -3,6 +3,7 @@ import {
   calculateBoxOverlapRatio,
   calculateDominantBottomShell,
   calculatePetalBounds,
+  calculateTulipCrownRadius,
   computeCrownRadius,
   updateFlowerBoundingRadius,
 } from "./geometry.ts";
@@ -614,7 +615,9 @@ function buildGeneratedFlower(
     length: p.length * scale,
     width: p.width * scale,
   }));
-  const crownRadius = computeCrownRadius({ ...map, petals: scaledPetals }, closure);
+  const crownRadius = map.type === "tulip"
+    ? calculateTulipCrownRadius(scaledPetals)
+    : computeCrownRadius({ ...map, petals: scaledPetals }, closure);
   const packingRadius = crownRadius * spacingMultiplier * PACKING_TIGHTNESS;
 
   return {
