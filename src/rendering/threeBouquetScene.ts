@@ -2,6 +2,8 @@ import {
   Color,
   Curve,
   BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -171,6 +173,9 @@ function createPetal(
   map: FlowerMap,
   geometryProfile: PetalGeometryProfile,
 ): Mesh {
+  if (map.type === "tulip") {
+    return createTulipTepal(petal, map);
+  }
   const baseColor = map.petalColor
     ? new Color(map.petalColor)
     : flowerColor(map, map.petalLightness ?? 0.48 + petal.depth * 0.22);
@@ -234,6 +239,133 @@ function createPetal(
   mesh.rotation.y = petal.angle;
   mesh.rotation.x = -0.04 + petal.cup * 0.012;
   return mesh;
+}
+
+function createTulipTepal(petal: PetalParameters, map: FlowerMap): Mesh {
+  const axialSegments = 24;
+  const acrossSegments = 12;
+  const height = petal.length * WORLD_SCALE;
+  const angularWidth = Math.PI / 6 + 0.055;
+  const vertices: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const baseColor = new Color(map.petalColor ?? "#d62f4b");
+
+  for (let axialIndex = 0; axialIndex <= axialSegments; axialIndex += 1) {
+    const axial = axialIndex / axialSegments;
+    const radius =
+      0.14 +
+      0.42 * Math.sin((axial * Math.PI) / 2) +
+      0.04 * Math.sin(axial * Math.PI);
+    for (let acrossIndex = 0; acrossIndex <= acrossSegments; acrossIndex += 1) {
+      const across = (acrossIndex / acrossSegments) * 2 - 1;
+      const angle = petal.angle + across * angularWidth;
+      const edgeScallop = Math.sin(axial * Math.PI) *
+        (0.014 * Math.cos(across * Math.PI * 2 + petal.noiseOffset));
+      const tipLift =
+        axial ** 6 * (1 - Math.abs(across)) ** 1.5 * 0.08;
+      const surfaceRadius =
+        radius + 0.025 * (1 - across * across) + edgeScallop;
+      const colorFactor =
+        0.8 +
+        axial * 0.19 +
+        (1 - Math.abs(across)) * 0.07 +
+        0.1 * Math.exp(-((across / 0.16) ** 2));
+      vertices.push(
+        Math.sin(angle) * surfaceRadius,
+        -0.16 + axial * height + tipLift,
+        Math.cos(angle) * surfaceRadius,
+      );
+      colors.push(
+        Math.min(1, baseColor.r * colorFactor * petal.depth),
+        Math.min(1, baseColor.g * colorFactor * petal.depth),
+        Math.min(1, baseColor.b * colorFactor * petal.depth),
+      );
+    }
+  }
+
+  for (let axialIndex = 0; axialIndex < axialSegments; axialIndex += 1) {
+    for (let acrossIndex = 0; acrossIndex < acrossSegments; acrossIndex += 1) {
+      const row = acrossSegments + 1;
+      const current = axialIndex * row + acrossIndex;
+      const next = current + row;
+      indices.push(current, next, current + 1, next, next + 1, current + 1);
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  const material = new MeshStandardMaterial({
+    vertexColors: true,
+    emissive: baseColor,
+    emissiveIntensity: 0.035,
+    roughness: 0.38,
+    side: DoubleSide,
+  });
+  return new Mesh(geometry, material);
+}
+
+function createTulipLeaf(seed: number, index: number): Mesh {
+  const axialSegments = 20;
+  const acrossSegments = 8;
+  const seedPhase = ((seed >>> 0) % 997) / 997;
+  const angle = seedPhase * Math.PI * 2 + index * Math.PI * 0.92;
+  const directionX = Math.sin(angle);
+  const directionZ = Math.cos(angle);
+  const vertices: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  for (let axialIndex = 0; axialIndex <= axialSegments; axialIndex += 1) {
+    const axial = axialIndex / axialSegments;
+    const width = 0.22 * Math.sin(Math.PI * axial) ** 0.82;
+    const reach = 0.08 + 0.42 * axial ** 1.35;
+    const height = -2.55 + axial * 2.45 + 0.12 * Math.sin(axial * Math.PI);
+
+    for (let acrossIndex = 0; acrossIndex <= acrossSegments; acrossIndex += 1) {
+      const across = (acrossIndex / acrossSegments) * 2 - 1;
+      const lateral = width * across;
+      const ridge = (1 - across * across) * 0.045;
+      vertices.push(
+        directionX * reach - directionZ * lateral,
+        height + ridge,
+        directionZ * reach + directionX * lateral,
+      );
+      const colorFactor = 0.72 + axial * 0.16 + (1 - Math.abs(across)) * 0.12;
+      colors.push(0.2 * colorFactor, 0.5 * colorFactor, 0.23 * colorFactor);
+    }
+  }
+
+  for (let axialIndex = 0; axialIndex < axialSegments; axialIndex += 1) {
+    for (let acrossIndex = 0; acrossIndex < acrossSegments; acrossIndex += 1) {
+      const row = acrossSegments + 1;
+      const current = axialIndex * row + acrossIndex;
+      const next = current + row;
+      indices.push(current, next, current + 1, next, next + 1, current + 1);
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return new Mesh(
+    geometry,
+    new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.75,
+      side: DoubleSide,
+    }),
+  );
 }
 
 function computeHeadOutwardTilt(
@@ -367,6 +499,9 @@ export function createFlower(
   if (map.sceneOffset) {
     group.position.z = map.sceneOffset.z;
   }
+  if (map.type === "tulip") {
+    group.add(createTulipLeaf(map.seed, 0), createTulipLeaf(map.seed, 1));
+  }
   const scale =
     map.petals.reduce((sum, petal) => sum + petal.length, 0) /
     Math.max(1, map.petals.length) /
@@ -405,6 +540,55 @@ export function createFlower(
     head.add(petalMesh);
   }
   const centerProfile = map.centerProfile;
+  if (map.type === "tulip") {
+    const pistil = new Mesh(
+      new ConeGeometry(0.045, 0.34, 8),
+      new MeshStandardMaterial({ color: "#d5c96b", roughness: 0.55 }),
+    );
+    pistil.position.y = 0.24;
+    head.add(pistil);
+
+    const stamenMaterial = new MeshStandardMaterial({
+      color: "#f2d76c",
+      roughness: 0.45,
+    });
+    for (let index = 0; index < 6; index += 1) {
+      const angle = (index * Math.PI) / 3;
+      const radius = 0.14;
+      const filament = new Mesh(
+        new CylinderGeometry(0.009, 0.012, 0.34, 6),
+        stamenMaterial,
+      );
+      filament.position.set(
+        Math.sin(angle) * radius,
+        0.2,
+        Math.cos(angle) * radius,
+      );
+      const anther = new Mesh(new SphereGeometry(0.035, 8, 6), stamenMaterial);
+      anther.scale.set(0.7, 1.5, 0.7);
+      anther.position.set(
+        Math.sin(angle) * radius,
+        0.38,
+        Math.cos(angle) * radius,
+      );
+      head.add(filament, anther);
+    }
+    group.add(head);
+    onRecord?.({
+      flowerIndex,
+      flower: map,
+      group,
+      head,
+      petalMeshes: head.children.filter(
+        (child): child is Mesh =>
+          child instanceof Mesh && child.geometry.type !== "ConeGeometry" &&
+          child.geometry.type !== "CylinderGeometry" &&
+          child.geometry.type !== "SphereGeometry",
+      ),
+      centerMesh: pistil,
+    });
+    return group;
+  }
   const centerMaterial = new MeshStandardMaterial({
     color: new Color(centerProfile?.color ?? "#5b260d"),
     emissive: new Color(centerProfile?.emissive ?? "#ff8a00"),
