@@ -11,10 +11,23 @@ export const CROWN_GAP = 0;
  * A slightly lower factor brings the measured crowns closer and encourages
  * light petal shingling across the 3D dome.
  */
-export const PACKING_TIGHTNESS = 0.63;
+export const PACKING_TIGHTNESS = 0.70;
+/**
+ * Target outer packing boundary (centerDistance + packingRadius, layout px) when
+ * adaptively filling a mixed bouquet so all outer flowers sit flush on one circle.
+ */
+export const TARGET_BOUQUET_RADIUS = 455;
+/** Safety cap for dynamically generated flowers per adaptive entry. */
+export const MAX_ADAPTIVE_FLOWERS_PER_ENTRY = 24;
+/** Scale multiplier applied when a non-filler species is assigned the "filler" role. */
+export const FILLER_SCALE_MULTIPLIER = 0.84;
+/** Multi-pass filler scale tiers used to fill both mid-sized and tight perimeter pockets. */
+export const FILLER_SCALE_TIERS: readonly number[] = [0.84, 0.7];
+/** Vertical offset applied to filler flowers so they nestle slightly below focal/secondary rims. */
+export const FILLER_HEIGHT_OFFSET = -0.05;
 /** Vertical height rise of the dome from perimeter skirt to center (world units). */
 export const DOME_RISE = 1.35;
-/** Base height of the outermost flower ring (world units). */
+/** Base height at the outer edge of the bouquet dome (world units). */
 export const DOME_BASE_HEIGHT = 0.45;
 /** Power exponent controlling the dome curvature from center (0) to edge (1). */
 export const DOME_EXPONENT = 1.45;
@@ -25,7 +38,6 @@ export const STEM_WAIST_RATIO = 0.5;
 export const MAX_REACH_RATIO = 0.55;
 export const DIRECTIONAL_CUPPING_STRENGTH = 0.38;
 export const MAX_TUCK_BEND = 0.34;
-export const RELAX_PASSES = 30;
 export const MAX_OUTWARD_TILT = 0.72;
 export const REPULSION_TILT = 0.3;
 export const TILT_SCALE = 1;

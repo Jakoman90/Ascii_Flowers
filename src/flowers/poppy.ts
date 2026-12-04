@@ -540,6 +540,13 @@ export function renderPoppy(
 
 export const poppyGenerator = {
   type: "poppy",
+  bouquetProfile: {
+    scale: 0.64,
+    role: "secondary" as const,
+    visualWeight: 1,
+    spacingMultiplier: 0.95,
+    heightOffset: 0,
+  },
   bouquetCenterScale: 0.64,
   createMap: (seed: number) => createPoppyMap(seed, POPPY_PRESET),
   render: renderPoppy,

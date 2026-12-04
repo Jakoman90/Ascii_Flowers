@@ -29,6 +29,17 @@ export interface StemParameters {
   color: string;
 }
 
+export interface FlowerCenterProfile {
+  radius: number;
+  positionYFactor: number;
+  scale: [number, number, number];
+  color: string;
+  emissive: string;
+  emissiveIntensity: number;
+  stamenColors: readonly string[];
+  stamenCount?: number;
+}
+
 export interface FlowerMap {
   type: string;
   seed: number;
@@ -39,6 +50,8 @@ export interface FlowerMap {
   depth: number;
   petals: PetalParameters[];
   stem: StemParameters;
+  petalLightness?: number;
+  centerProfile?: FlowerCenterProfile;
   animation: FlowerPreset["animation"];
   bouquet?: FlowerMap[];
   sceneOffset?: {
@@ -52,13 +65,36 @@ export interface FlowerMap {
     repulsionZ?: number;
     tiltScale?: number;
     radialShell?: 0 | 1 | 2;
+    bouquetRadius?: number;
   };
+}
+
+export type BouquetFlowerRole = "hero" | "secondary" | "filler";
+
+export interface BouquetSpeciesProfile {
+  scale: number;
+  role: BouquetFlowerRole;
+  visualWeight: number;
+  spacingMultiplier: number;
+  heightOffset: number;
+}
+
+export interface BouquetEntry {
+  generator: FlowerGenerator;
+  count?: number;
+  maxCount?: number;
+  role?: BouquetFlowerRole;
+}
+
+export interface MixedBouquetOptions {
+  targetRadius?: number;
 }
 
 export interface FlowerGenerator {
   type: string;
   createMap(seed: number): FlowerMap;
   render(map: FlowerMap, size?: number): ImageData;
+  bouquetProfile?: BouquetSpeciesProfile;
   bouquetCenterScale?: number;
   renderLayer?: (
     map: FlowerMap,
