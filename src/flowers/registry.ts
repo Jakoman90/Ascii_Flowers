@@ -7,7 +7,7 @@ import { tulipGenerator } from "./tulip.ts";
 export const bouquetGenerator = createMixedBouquetGenerator(
   [
     { generator: sunflowerGenerator, count: 2, role: "hero" },
-    { generator: tulipGenerator, count: 5, role: "secondary" },
+    { generator: tulipGenerator, role: "secondary" },
     { generator: poppyGenerator, role: "secondary" },
     { generator: poppyGenerator, role: "filler" },
   ],
