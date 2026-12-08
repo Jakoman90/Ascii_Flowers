@@ -35,9 +35,9 @@ const WORLD_SCALE = 0.01;
 const BOUQUET_BASE_HEIGHT = -4.2;
 const BOUQUET_CENTER_X = 500;
 const BOUQUET_CENTER_Y = 500;
-const TULIP_BUTTON_RADIUS = 0.075;
-const TULIP_BUTTON_VERTICAL_SCALE = 0.55;
-const TULIP_BUTTON_OFFSET = 0.035;
+const TULIP_BUTTON_RADIUS = 0.128;
+const TULIP_BUTTON_VERTICAL_SCALE = 0.34;
+const TULIP_BUTTON_OFFSET = 0.104;
 
 function worldPoint(point: Point, z: number): Vector3 {
   return new Vector3(
@@ -455,8 +455,16 @@ function createStem(
     curve = new THREECurve(start, control1, control2, end);
   } else {
     const point = (value: Point) => worldPoint(value, map.depth * 0.08);
+    const startPoint = point(stem.start);
+    if (map.type === "tulip") {
+      const neckOffset =
+        (TULIP_BUTTON_OFFSET +
+          TULIP_BUTTON_RADIUS * TULIP_BUTTON_VERTICAL_SCALE) *
+        tulipScale;
+      startPoint.y = (500 - map.center.y) * WORLD_SCALE - neckOffset;
+    }
     curve = new THREECurve(
-      point(stem.start),
+      startPoint,
       point(stem.control1),
       point(stem.control2),
       point(stem.end),
@@ -578,7 +586,7 @@ export function createFlower(
     const pistilHeight = 0.34 * tulipScale;
     const centerButtonRadius = TULIP_BUTTON_RADIUS * tulipScale;
     const centerButton = new Mesh(
-      new SphereGeometry(centerButtonRadius, 8, 6),
+      new SphereGeometry(centerButtonRadius, 16, 12),
       new MeshStandardMaterial({
         color: "#5a3928",
         emissive: "#2b170a",
@@ -609,14 +617,14 @@ export function createFlower(
         new CylinderGeometry(
           0.009 * tulipScale,
           0.012 * tulipScale,
-          pistilHeight,
+          0.42 * tulipScale,
           6,
         ),
         stamenMaterial,
       );
       filament.position.set(
         Math.sin(angle) * radius,
-        0.2 * tulipScale,
+        0.16 * tulipScale,
         Math.cos(angle) * radius,
       );
       const anther = new Mesh(
