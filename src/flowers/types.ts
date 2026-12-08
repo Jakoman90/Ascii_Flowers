@@ -48,6 +48,9 @@ export interface FlowerColorVariant {
   petalTip: string;
   centerCore?: string;
   centerStamen?: string;
+  throatColor?: string;
+  spotColor?: string;
+  stigmaColor?: string;
   emissiveIntensity?: number;
 }
 
@@ -65,6 +68,9 @@ export interface FlowerMap {
   petalColor?: string;
   petalTipColor?: string;
   innerPetalColor?: string;
+  petalThroatColor?: string;
+  petalSpotColor?: string;
+  stigmaColor?: string;
   petalEmissiveIntensity?: number;
   petalLightness?: number;
   centerProfile?: FlowerCenterProfile;
