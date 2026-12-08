@@ -21,19 +21,24 @@ Avvia il server Vite:
 npm.cmd run dev
 ```
 
-La pagina mostra sempre il bouquet misto. La composizione può essere
-modificata in `src/flowers/registry.ts`; il parametro `seed` rende
-riproducibile una variante:
+La pagina mostra il bouquet misto. La composizione può essere modificata in
+`src/flowers/registry.ts`; il parametro `seed` rende riproducibile una variante:
 
 ```text
 /?seed=48291
 ```
 
-Il bouquet usa girasoli come fiori principali e papaveri come fiori di
-riempimento. Le specie forniscono la propria geometria procedurale, dimensione
-misurata della corolla, ruolo di composizione e profilo di scala.
-La palette dei papaveri è definita in `src/flowers/flower-presets.json`, con
-cinque colori esterni e il cremisi `#8B0000` sfumato verso la base dei petali.
+La preview standalone del tulipano è disponibile con `flower=tulip`; senza il
+parametro, la generazione del bouquet include anche i tulipani:
+
+```text
+/?flower=tulip&seed=48291
+```
+
+Il bouquet usa girasoli come fiori principali, tulipani come fiori secondari e
+papaveri sia secondari sia di riempimento. Le varianti colore e i relativi pesi
+sono definiti in `src/flowers/flower-presets.json`; ogni tulipano riceve inoltre
+una micro-variazione cromatica deterministica legata al seed.
 
 ## Build
 
@@ -55,6 +60,7 @@ FlowerGenerator → bouquet map → Three.js/WebGL → ImageData → ASCII
 - `src/flowers/`: tipi, preset, generazione dei fiori e composizione del
   bouquet. `bouquetConfig.ts` raccoglie i parametri e i preset;
 - `src/flowers/sunflower.ts`: generatore procedurale del girasole;
+- `src/flowers/tulip.ts`: prima bozza procedurale del tulipano;
 - `src/flowers/bouquet.ts`: planner size-aware per bouquet omogenei e misti;
 - `src/rendering/threeBouquetScene.ts`: costruzione della scena e delle mesh
   procedurali;

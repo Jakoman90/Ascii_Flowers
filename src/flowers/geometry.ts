@@ -2,6 +2,57 @@ import type { FlowerMap, PetalParameters, Point } from "./types.ts";
 import { Box3, Vector3 } from "three";
 import { TUCK_MARGIN } from "./bouquetConfig.ts";
 
+export const TULIP_PETAL_REFERENCE_LENGTH = 130;
+export const TULIP_PETAL_AXIAL_SEGMENTS = 24;
+export const TULIP_PETAL_ACROSS_SEGMENTS = 12;
+export const TULIP_PETAL_RADIAL_SCALE = 0.72;
+
+export function calculateTulipTepalRadius(
+  axial: number,
+  across: number,
+  noiseOffset: number,
+): number {
+  const radialProfile =
+    0.18 +
+    0.7 * Math.sin((axial * Math.PI) / 2) +
+    0.06 * Math.sin(axial * Math.PI);
+  const edgeScallop =
+    Math.sin(axial * Math.PI) *
+    (0.014 * Math.cos(across * Math.PI * 2 + noiseOffset));
+  return radialProfile + 0.025 * (1 - across * across) + edgeScallop;
+}
+
+export function calculateTulipCrownRadius(
+  petals: readonly PetalParameters[],
+): number {
+  let maximumReach = 0;
+  for (const petal of petals) {
+    if (petal.visible === false) continue;
+    const petalScale = petal.length / TULIP_PETAL_REFERENCE_LENGTH;
+    for (
+      let axialIndex = 0;
+      axialIndex <= TULIP_PETAL_AXIAL_SEGMENTS;
+      axialIndex += 1
+    ) {
+      const axial = axialIndex / TULIP_PETAL_AXIAL_SEGMENTS;
+      for (
+        let acrossIndex = 0;
+        acrossIndex <= TULIP_PETAL_ACROSS_SEGMENTS;
+        acrossIndex += 1
+      ) {
+        const across =
+          (acrossIndex / TULIP_PETAL_ACROSS_SEGMENTS) * 2 - 1;
+        const reach =
+          calculateTulipTepalRadius(axial, across, petal.noiseOffset) *
+          petalScale *
+          TULIP_PETAL_RADIAL_SCALE;
+        maximumReach = Math.max(maximumReach, reach);
+      }
+    }
+  }
+  return maximumReach / 0.01;
+}
+
 export function calculateDominantBottomShell(
   dominantHeight: number,
   radialDistance: number,
@@ -126,10 +177,9 @@ export function calculateFlowerBoundingRadius(
 }
 
 export function updateFlowerBoundingRadius(flower: FlowerMap): void {
-  flower.boundingRadius = calculateFlowerBoundingRadius(
-    flower.center,
-    flower.petals,
-  );
+  flower.boundingRadius = flower.type === "tulip"
+    ? calculateTulipCrownRadius(flower.petals)
+    : calculateFlowerBoundingRadius(flower.center, flower.petals);
 }
 
 /**

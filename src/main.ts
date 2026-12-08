@@ -1,5 +1,6 @@
 import { bouquetGenerator } from "./flowers/registry.ts";
 import { SeededRandom } from "./flowers/random.ts";
+import { tulipGenerator } from "./flowers/tulip.ts";
 import { AsciiRenderer } from "./rendering/asciiRenderer.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
 import "./styles/style.css";
@@ -17,8 +18,17 @@ function main(): void {
   const seed = Number.isFinite(requestedSeed)
     ? requestedSeed
     : new SeededRandom(Date.now()).integer(0, 0xffffffff);
-  const flower = bouquetGenerator.createMap(seed);
+  const isTulipPreview = query.get("flower") === "tulip";
+  const flower = isTulipPreview
+    ? tulipGenerator.createMap(seed)
+    : bouquetGenerator.createMap(seed);
   const threeRenderer = new ThreeBouquetRenderer(flower, 1024, 768);
+  if (isTulipPreview) {
+    threeRenderer.cameraDistance = 7.5;
+    threeRenderer.cameraElevation = 0.3;
+    threeRenderer.cameraTargetY = -0.25;
+    threeRenderer.updateCamera();
+  }
   const displayCanvas = document.createElement("canvas");
   const displayContext = displayCanvas.getContext("2d");
   if (!displayContext) {

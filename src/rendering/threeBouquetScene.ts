@@ -2,6 +2,8 @@ import {
   Color,
   Curve,
   BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -12,6 +14,13 @@ import {
   Vector3,
 } from "three";
 import type { FlowerMap, PetalParameters, Point } from "../flowers/types.ts";
+import {
+  calculateTulipTepalRadius,
+  TULIP_PETAL_ACROSS_SEGMENTS,
+  TULIP_PETAL_AXIAL_SEGMENTS,
+  TULIP_PETAL_RADIAL_SCALE,
+  TULIP_PETAL_REFERENCE_LENGTH,
+} from "../flowers/geometry.ts";
 import {
   COROLLA_CLOSURE,
   ENABLE_REPULSION_TILT,
@@ -26,6 +35,9 @@ const WORLD_SCALE = 0.01;
 const BOUQUET_BASE_HEIGHT = -4.2;
 const BOUQUET_CENTER_X = 500;
 const BOUQUET_CENTER_Y = 500;
+const TULIP_BUTTON_RADIUS = 0.128;
+const TULIP_BUTTON_VERTICAL_SCALE = 0.34;
+const TULIP_BUTTON_OFFSET = 0.104;
 
 function worldPoint(point: Point, z: number): Vector3 {
   return new Vector3(
@@ -171,12 +183,18 @@ function createPetal(
   map: FlowerMap,
   geometryProfile: PetalGeometryProfile,
 ): Mesh {
+  if (map.type === "tulip") {
+    return createTulipTepal(petal, map);
+  }
   const baseColor = map.petalColor
     ? new Color(map.petalColor)
     : flowerColor(map, map.petalLightness ?? 0.48 + petal.depth * 0.22);
-  const innerColor = map.innerPetalColor
+  const innerColor = map.petalBaseColor
+    ? new Color(map.petalBaseColor)
+    : map.innerPetalColor
     ? new Color(map.innerPetalColor)
     : baseColor;
+  const tipColor = map.petalTipColor ? new Color(map.petalTipColor) : baseColor;
   const material = new MeshStandardMaterial({
     vertexColors: true,
     emissive: baseColor,
@@ -204,6 +222,7 @@ function createPetal(
       const factor = Math.min(1.4, radialLum * edgeLum);
       const innerBlend = 1 - smoothstep(Math.min(1, axial / 0.2));
       const vertexColor = baseColor.clone().lerp(innerColor, innerBlend);
+      vertexColor.lerp(tipColor, smoothstep(Math.max(0, (axial - 0.72) / 0.28)));
       colors.push(
         Math.min(1, vertexColor.r * factor),
         Math.min(1, vertexColor.g * factor),
@@ -236,6 +255,138 @@ function createPetal(
   return mesh;
 }
 
+function createTulipTepal(petal: PetalParameters, map: FlowerMap): Mesh {
+  const axialSegments = TULIP_PETAL_AXIAL_SEGMENTS;
+  const acrossSegments = TULIP_PETAL_ACROSS_SEGMENTS;
+  const height = petal.length * WORLD_SCALE;
+  const petalScale = petal.length / TULIP_PETAL_REFERENCE_LENGTH;
+  const angularWidth = Math.PI / 6 + 0.16;
+  const vertices: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const baseColor = new Color(map.petalColor ?? "#f5b800");
+  const petalBaseColor = new Color(map.petalBaseColor ?? baseColor);
+  const petalTipColor = new Color(map.petalTipColor ?? baseColor);
+
+  for (let axialIndex = 0; axialIndex <= axialSegments; axialIndex += 1) {
+    const axial = axialIndex / axialSegments;
+    for (let acrossIndex = 0; acrossIndex <= acrossSegments; acrossIndex += 1) {
+      const across = (acrossIndex / acrossSegments) * 2 - 1;
+      const angle = petal.angle + across * angularWidth;
+      const tipLift =
+        axial ** 6 * (1 - Math.abs(across)) ** 1.5 * 0.12 * petalScale;
+      const surfaceRadius =
+        calculateTulipTepalRadius(axial, across, petal.noiseOffset) *
+        petalScale *
+        TULIP_PETAL_RADIAL_SCALE;
+      const colorFactor =
+        0.8 +
+        axial * 0.19 +
+        (1 - Math.abs(across)) * 0.07 +
+        0.1 * Math.exp(-((across / 0.16) ** 2));
+      const baseBlend = smoothstep(Math.min(1, axial / 0.18));
+      const tipBlend = smoothstep(Math.max(0, (axial - 0.72) / 0.28));
+      const vertexColor = petalBaseColor.clone().lerp(baseColor, baseBlend);
+      vertexColor.lerp(petalTipColor, tipBlend);
+      vertices.push(
+        Math.sin(angle) * surfaceRadius,
+        -0.16 * petalScale + axial * height + tipLift,
+        Math.cos(angle) * surfaceRadius,
+      );
+      colors.push(
+        Math.min(1, vertexColor.r * colorFactor * petal.depth),
+        Math.min(1, vertexColor.g * colorFactor * petal.depth),
+        Math.min(1, vertexColor.b * colorFactor * petal.depth),
+      );
+    }
+  }
+
+  for (let axialIndex = 0; axialIndex < axialSegments; axialIndex += 1) {
+    for (let acrossIndex = 0; acrossIndex < acrossSegments; acrossIndex += 1) {
+      const row = acrossSegments + 1;
+      const current = axialIndex * row + acrossIndex;
+      const next = current + row;
+      indices.push(current, next, current + 1, next, next + 1, current + 1);
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  const material = new MeshStandardMaterial({
+    vertexColors: true,
+    emissive: baseColor,
+    emissiveIntensity: map.petalEmissiveIntensity ?? 0.035,
+    roughness: 0.38,
+    side: DoubleSide,
+  });
+  return new Mesh(geometry, material);
+}
+
+function createTulipLeaf(seed: number, index: number, scale: number): Mesh {
+  const axialSegments = 20;
+  const acrossSegments = 8;
+  const seedPhase = ((seed >>> 0) % 997) / 997;
+  const angle = seedPhase * Math.PI * 2 + index * Math.PI * 0.92;
+  const directionX = Math.sin(angle);
+  const directionZ = Math.cos(angle);
+  const vertices: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  for (let axialIndex = 0; axialIndex <= axialSegments; axialIndex += 1) {
+    const axial = axialIndex / axialSegments;
+    const width = 0.22 * Math.sin(Math.PI * axial) ** 0.82;
+    const reach = 0.08 + 0.42 * axial ** 1.35;
+    const height = -2.55 + axial * 2.45 + 0.12 * Math.sin(axial * Math.PI);
+
+    for (let acrossIndex = 0; acrossIndex <= acrossSegments; acrossIndex += 1) {
+      const across = (acrossIndex / acrossSegments) * 2 - 1;
+      const lateral = width * across;
+      const ridge = (1 - across * across) * 0.045;
+      vertices.push(
+        directionX * reach - directionZ * lateral,
+        height + ridge,
+        directionZ * reach + directionX * lateral,
+      );
+      const colorFactor = 0.72 + axial * 0.16 + (1 - Math.abs(across)) * 0.12;
+      colors.push(0.2 * colorFactor, 0.5 * colorFactor, 0.23 * colorFactor);
+    }
+  }
+
+  for (let axialIndex = 0; axialIndex < axialSegments; axialIndex += 1) {
+    for (let acrossIndex = 0; acrossIndex < acrossSegments; acrossIndex += 1) {
+      const row = acrossSegments + 1;
+      const current = axialIndex * row + acrossIndex;
+      const next = current + row;
+      indices.push(current, next, current + 1, next, next + 1, current + 1);
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  const leaf = new Mesh(
+    geometry,
+    new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.75,
+      side: DoubleSide,
+    }),
+  );
+  leaf.scale.setScalar(scale);
+  return leaf;
+}
+
 function computeHeadOutwardTilt(
   map: FlowerMap,
   isBouquet: boolean,
@@ -257,7 +408,11 @@ function computeHeadOutwardTilt(
   return { radialX, radialZ, radialDistance, outwardTilt };
 }
 
-function createStem(map: FlowerMap, isBouquet: boolean): Mesh {
+function createStem(
+  map: FlowerMap,
+  isBouquet: boolean,
+  tulipScale: number,
+): Mesh {
   const { stem } = map;
   let curve: THREECurve;
   if (isBouquet) {
@@ -270,7 +425,12 @@ function createStem(map: FlowerMap, isBouquet: boolean): Mesh {
     const headZ = radialZ * WORLD_SCALE;
 
     // Attach along the tilted underside axis (-Y of the rotated head)
-    const neckOffset = 0.28;
+    const neckOffset =
+      map.type === "tulip"
+        ? (TULIP_BUTTON_OFFSET +
+            TULIP_BUTTON_RADIUS * TULIP_BUTTON_VERTICAL_SCALE) *
+          tulipScale
+        : 0.28;
     const start = new Vector3(
       headX - dirX * Math.sin(outwardTilt) * neckOffset,
       headY - Math.cos(outwardTilt) * neckOffset,
@@ -295,8 +455,16 @@ function createStem(map: FlowerMap, isBouquet: boolean): Mesh {
     curve = new THREECurve(start, control1, control2, end);
   } else {
     const point = (value: Point) => worldPoint(value, map.depth * 0.08);
+    const startPoint = point(stem.start);
+    if (map.type === "tulip") {
+      const neckOffset =
+        (TULIP_BUTTON_OFFSET +
+          TULIP_BUTTON_RADIUS * TULIP_BUTTON_VERTICAL_SCALE) *
+        tulipScale;
+      startPoint.y = (500 - map.center.y) * WORLD_SCALE - neckOffset;
+    }
     curve = new THREECurve(
-      point(stem.start),
+      startPoint,
       point(stem.control1),
       point(stem.control2),
       point(stem.end),
@@ -364,14 +532,21 @@ export function createFlower(
   geometryProfile: PetalGeometryProfile = "current",
 ): Group {
   const group = new Group();
+  const averagePetalLength =
+    map.petals.reduce((sum, petal) => sum + petal.length, 0) /
+    Math.max(1, map.petals.length);
+  const scale = averagePetalLength / 230;
+  const tulipScale = averagePetalLength / 130;
   if (map.sceneOffset) {
     group.position.z = map.sceneOffset.z;
   }
-  const scale =
-    map.petals.reduce((sum, petal) => sum + petal.length, 0) /
-    Math.max(1, map.petals.length) /
-    230;
-  group.add(createStem(map, isBouquet));
+  if (map.type === "tulip") {
+    group.add(
+      createTulipLeaf(map.seed, 0, tulipScale),
+      createTulipLeaf(map.seed, 1, tulipScale),
+    );
+  }
+  group.add(createStem(map, isBouquet, tulipScale));
   const head = new Group();
   head.position.copy(
     isBouquet
@@ -397,14 +572,84 @@ export function createFlower(
     head.rotation.x += repulsionZ * REPULSION_TILT * tiltScale;
     head.rotation.z -= repulsionX * REPULSION_TILT * tiltScale;
   }
+  const petalMeshes: Mesh[] = [];
   for (const petal of map.petals) {
     if (petal.visible === false) {
       continue;
     }
     const petalMesh = createPetal(petal, map, geometryProfile);
     head.add(petalMesh);
+    petalMeshes.push(petalMesh);
   }
   const centerProfile = map.centerProfile;
+  if (map.type === "tulip") {
+    const pistilHeight = 0.34 * tulipScale;
+    const centerButtonRadius = TULIP_BUTTON_RADIUS * tulipScale;
+    const centerButton = new Mesh(
+      new SphereGeometry(centerButtonRadius, 16, 12),
+      new MeshStandardMaterial({
+        color: "#5a3928",
+        emissive: "#2b170a",
+        emissiveIntensity: 0.35,
+        roughness: 0.72,
+      }),
+    );
+    centerButton.scale.y = TULIP_BUTTON_VERTICAL_SCALE;
+    centerButton.position.y = -TULIP_BUTTON_OFFSET * tulipScale;
+    const pistil = new Mesh(
+      new ConeGeometry(0.045 * tulipScale, pistilHeight, 8),
+      new MeshStandardMaterial({ color: "#d5c96b", roughness: 0.55 }),
+    );
+    pistil.position.y =
+      centerButton.position.y +
+      centerButtonRadius * centerButton.scale.y +
+      pistilHeight / 2;
+    head.add(centerButton, pistil);
+
+    const stamenMaterial = new MeshStandardMaterial({
+      color: "#f2d76c",
+      roughness: 0.45,
+    });
+    for (let index = 0; index < 6; index += 1) {
+      const angle = (index * Math.PI) / 3;
+      const radius = 0.14 * tulipScale;
+      const filament = new Mesh(
+        new CylinderGeometry(
+          0.009 * tulipScale,
+          0.012 * tulipScale,
+          0.42 * tulipScale,
+          6,
+        ),
+        stamenMaterial,
+      );
+      filament.position.set(
+        Math.sin(angle) * radius,
+        0.16 * tulipScale,
+        Math.cos(angle) * radius,
+      );
+      const anther = new Mesh(
+        new SphereGeometry(0.035 * tulipScale, 8, 6),
+        stamenMaterial,
+      );
+      anther.scale.set(0.7, 1.5, 0.7);
+      anther.position.set(
+        Math.sin(angle) * radius,
+        0.38 * tulipScale,
+        Math.cos(angle) * radius,
+      );
+      head.add(filament, anther);
+    }
+    group.add(head);
+    onRecord?.({
+      flowerIndex,
+      flower: map,
+      group,
+      head,
+      petalMeshes,
+      centerMesh: pistil,
+    });
+    return group;
+  }
   const centerMaterial = new MeshStandardMaterial({
     color: new Color(centerProfile?.color ?? "#5b260d"),
     emissive: new Color(centerProfile?.emissive ?? "#ff8a00"),
@@ -426,12 +671,6 @@ export function createFlower(
     : centerRadius * 0.45;
   center.position.set(0, centerPositionY, 0);
   head.add(center);
-  const petalMeshes: Mesh[] = [];
-  for (const petalMesh of head.children) {
-    if (petalMesh instanceof Mesh && petalMesh !== center) {
-      petalMeshes.push(petalMesh);
-    }
-  }
   const stamenColors = centerProfile?.stamenColors ?? [
     "#fff22d",
     "#ff9619",

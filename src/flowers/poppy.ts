@@ -1,5 +1,7 @@
 import { SeededRandom } from "./random.ts";
 import { calculateFlowerBoundingRadius } from "./geometry.ts";
+import { hexToRgb, rgbToHsl } from "./colors.ts";
+import { numberPair } from "./presets.ts";
 import type {
   FlowerMap,
   FlowerRenderLayer,
@@ -10,15 +12,7 @@ import flowerPresets from "./flower-presets.json";
 import type { FlowerPreset } from "./types.ts";
 
 const SIZE = 1000;
-type Rgb = [number, number, number];
-
-function numberPair(values: number[], field: string): [number, number] {
-  const [first, second] = values;
-  if (values.length !== 2 || first === undefined || second === undefined) {
-    throw new Error(`Poppy preset field "${field}" must contain two numbers.`);
-  }
-  return [first, second];
-}
+const POPPY_CENTER_ACCENT = "#f5b52c";
 
 const POPPY_PRESET: FlowerPreset = {
   ...flowerPresets.poppy,
@@ -44,43 +38,6 @@ function rotate(point: Point, angle: number): Point {
 
 function clamp(value: number, min = 0, max = 1): number {
   return Math.max(min, Math.min(max, value));
-}
-
-function hexToRgb(hex: string): Rgb {
-  if (!/^#[\da-f]{6}$/i.test(hex)) {
-    throw new Error(`Invalid poppy petal color: ${hex}`);
-  }
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [
-    ((value >> 16) & 0xff) / 255,
-    ((value >> 8) & 0xff) / 255,
-    (value & 0xff) / 255,
-  ];
-}
-
-function rgbToHsl([red, green, blue]: Rgb): [number, number] {
-  const maximum = Math.max(red, green, blue);
-  const minimum = Math.min(red, green, blue);
-  const delta = maximum - minimum;
-  const lightness = (maximum + minimum) / 2;
-  let hue = 0;
-  let saturation = 0;
-
-  if (delta > 0) {
-    saturation = delta / (1 - Math.abs(2 * lightness - 1));
-    if (maximum === red) {
-      hue = ((green - blue) / delta) % 6;
-    } else if (maximum === green) {
-      hue = (blue - red) / delta + 2;
-    } else {
-      hue = (red - green) / delta + 4;
-    }
-    hue /= 6;
-    if (hue < 0) {
-      hue += 1;
-    }
-  }
-  return [hue, saturation];
 }
 
 type Vector3 = [number, number, number];
@@ -204,11 +161,13 @@ function createPetalPolygon(petal: PetalParameters): Point[] {
 function drawPetal(
   context: CanvasRenderingContext2D,
   petal: PetalParameters,
-  petalColor: string,
-  innerPetalColor: string,
+  petalMainColor: string,
+  petalBaseColor: string,
+  petalTipColor: string,
 ): void {
-  const outerRgb = hexToRgb(petalColor);
-  const innerRgb = hexToRgb(innerPetalColor);
+  const mainRgb = hexToRgb(petalMainColor);
+  const baseRgb = hexToRgb(petalBaseColor);
+  const tipRgb = hexToRgb(petalTipColor);
   const polygon = createPetalPolygon(petal);
   drawPetalShadow(context, polygon, petal.depth);
   context.save();
@@ -291,24 +250,25 @@ function drawPetal(
         0.16,
         1,
       );
-      const innerBlendProgress = clamp(1 - axial / 0.2);
-      const innerBlend =
-        innerBlendProgress ** 2 * (3 - 2 * innerBlendProgress);
-      const baseRed =
-        outerRgb[0] * (1 - innerBlend) + innerRgb[0] * innerBlend;
-      const baseGreen =
-        outerRgb[1] * (1 - innerBlend) + innerRgb[1] * innerBlend;
-      const baseBlue =
-        outerRgb[2] * (1 - innerBlend) + innerRgb[2] * innerBlend;
-      let red = baseRed * value;
-      let green = baseGreen * value;
-      let blue = baseBlue * value;
+      const baseBlend = clamp(axial / 0.2);
+      const baseBlendSmooth = baseBlend ** 2 * (3 - 2 * baseBlend);
+      const tipBlend = clamp((axial - 0.72) / 0.28);
+      const tipBlendSmooth = tipBlend ** 2 * (3 - 2 * tipBlend);
+      const mainRed = baseRgb[0] * (1 - baseBlendSmooth) +
+        mainRgb[0] * baseBlendSmooth;
+      const mainGreen = baseRgb[1] * (1 - baseBlendSmooth) +
+        mainRgb[1] * baseBlendSmooth;
+      const mainBlue = baseRgb[2] * (1 - baseBlendSmooth) +
+        mainRgb[2] * baseBlendSmooth;
+      let red = (mainRed * (1 - tipBlendSmooth) + tipRgb[0] * tipBlendSmooth) * value;
+      let green = (mainGreen * (1 - tipBlendSmooth) + tipRgb[1] * tipBlendSmooth) * value;
+      let blue = (mainBlue * (1 - tipBlendSmooth) + tipRgb[2] * tipBlendSmooth) * value;
       let edge = clamp((1 - across - 0.68) / 0.32) ** 0.7;
       edge = Math.max(edge, clamp((axial - 0.86) / 0.14));
       const edgeValue = Math.min(1, petal.depth + 0.18);
-      red = red * (1 - edge) + outerRgb[0] * edgeValue * edge;
-      green = green * (1 - edge) + outerRgb[1] * edgeValue * edge;
-      blue = blue * (1 - edge) + outerRgb[2] * edgeValue * edge;
+      red = red * (1 - edge) + tipRgb[0] * edgeValue * edge;
+      green = green * (1 - edge) + tipRgb[1] * edgeValue * edge;
+      blue = blue * (1 - edge) + tipRgb[2] * edgeValue * edge;
       const highlight = clamp((light - 0.62) / 0.38) ** 1.7 * (0.35 + 0.65 * (1 - baseStain));
       const offset = (y * width + x) * 4;
       pixels.data[offset] = Math.round(Math.min(1, red * (1 + 0.2 * highlight)) * 255);
@@ -332,10 +292,10 @@ function drawPetal(
     context.lineTo(point.x, point.y);
   }
   context.closePath();
-  context.strokeStyle = petalColor;
+  context.strokeStyle = petalTipColor;
   context.lineWidth = 3;
   context.stroke();
-  context.strokeStyle = petalColor;
+  context.strokeStyle = petalMainColor;
   context.globalAlpha = 0.35;
   context.lineWidth = 2;
   context.beginPath();
@@ -358,15 +318,24 @@ export function createPoppyMap(
     x: random.range(480, 520),
     y: random.range(400, 450),
   };
-  const petalColors = preset.palette.petalColors;
-  const innerPetalColor = preset.palette.innerPetalColor;
-  if (!petalColors?.length || !innerPetalColor) {
-    throw new Error(
-      'Poppy preset must define petal colors and an inner petal color.',
-    );
+  const variants = preset.palette.variants;
+  if (!variants?.length) {
+    throw new Error("Poppy preset must define at least one weighted color variant.");
   }
-  const petalColor = random.choice(petalColors);
-  const [hue, saturation] = rgbToHsl(hexToRgb(petalColor.hex));
+  const variant = random.weightedChoice(variants);
+  if (!variant.centerCore || !variant.centerStamen) {
+    throw new Error(`Poppy color variant "${variant.name}" must define center colors.`);
+  }
+  for (const color of [
+    variant.petalBase,
+    variant.petalMain,
+    variant.petalTip,
+    variant.centerCore,
+    variant.centerStamen,
+  ]) {
+    hexToRgb(color);
+  }
+  const [hue, saturation] = rgbToHsl(hexToRgb(variant.petalMain));
   const baseLength = random.range(220, 238);
   const baseWidth = random.range(150, 166);
   const baseCup = random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]);
@@ -404,11 +373,28 @@ export function createPoppyMap(
     hue,
     saturation,
     depth: 0,
-    petalColor: petalColor.hex,
-    innerPetalColor: innerPetalColor.hex,
-    petalEmissiveIntensity: petalColor.emissiveIntensity ?? 0,
+    petalBaseColor: variant.petalBase,
+    petalColor: variant.petalMain,
+    petalTipColor: variant.petalTip,
+    innerPetalColor: variant.petalBase,
+    petalEmissiveIntensity: variant.emissiveIntensity ?? 0.18,
     petals,
     animation: preset.animation,
+    centerProfile: {
+      radius: 82,
+      positionYFactor: 0.45,
+      scale: [0.82, 0.46, 0.74],
+      color: variant.centerCore,
+      emissive: variant.centerCore,
+      emissiveIntensity: 0.05,
+      stamenColors: [
+        variant.centerStamen,
+        variant.centerStamen,
+        variant.centerStamen,
+        POPPY_CENTER_ACCENT,
+      ],
+      stamenCount: 36,
+    },
     stem: {
       start: { x: center.x, y: center.y + 32 },
       control1: { x: center.x + random.range(-115, 115), y: center.y + random.range(145, 235) },
@@ -454,12 +440,15 @@ function drawStem(context: CanvasRenderingContext2D, map: FlowerMap): void {
 function drawCenter(
   context: CanvasRenderingContext2D,
   center: Point,
+  coreColor: string,
+  stamenColors: readonly string[],
 ): void {
   const left = Math.max(0, Math.floor(center.x - 112));
   const top = Math.max(0, Math.floor(center.y - 78));
   const width = Math.min(224, 1000 - left);
   const height = Math.min(156, 1000 - top);
   const pixels = new ImageData(width, height);
+  const coreRgb = hexToRgb(coreColor);
   const stamens = Array.from({ length: 48 }, (_, index) => {
     const angle = index * (137.5 * Math.PI / 180);
     const radius = 24 + (index % 8) * 8.5;
@@ -500,13 +489,11 @@ function drawCenter(
       const lighting = surfaceLighting(normal, 0.35);
       const occlusion = clamp(nearestStamen / 16);
       const amount = clamp(0.18 + lighting * 0.82 - (1 - occlusion) * 0.12);
-      const red = Math.round((105 + 150 * amount) * (0.72 + heightField * 0.28));
-      const green = Math.round((20 + 110 * amount) * (0.72 + heightField * 0.28));
-      const blue = Math.round((8 + 30 * amount) * (0.72 + heightField * 0.28));
+      const lightFactor = 0.72 + amount * 0.42 + heightField * 0.12;
       const offset = (y * width + x) * 4;
-      pixels.data[offset] = Math.min(255, red);
-      pixels.data[offset + 1] = Math.min(255, green);
-      pixels.data[offset + 2] = Math.min(255, blue);
+      pixels.data[offset] = Math.min(255, Math.round(coreRgb[0] * lightFactor * 255));
+      pixels.data[offset + 1] = Math.min(255, Math.round(coreRgb[1] * lightFactor * 255));
+      pixels.data[offset + 2] = Math.min(255, Math.round(coreRgb[2] * lightFactor * 255));
       pixels.data[offset + 3] = 255;
     }
   }
@@ -518,7 +505,7 @@ function drawCenter(
 
   for (let index = 0; index < 48; index += 1) {
     const stamen = stamens[index];
-    context.fillStyle = ["#fff22d", "#ff9619", "#ffffb4"][index % 3];
+    context.fillStyle = stamenColors[index % stamenColors.length];
     context.shadowColor = "rgba(60, 10, 0, 0.7)";
     context.shadowBlur = 5;
     context.shadowOffsetX = 2;
@@ -554,18 +541,28 @@ export function renderPoppy(
     drawStem(context, map);
   }
   if (layer === "petals" || layer === "all") {
-    if (!map.petalColor || !map.innerPetalColor) {
-      throw new Error("Poppy map must define its petal colors.");
+    const petalBaseColor = map.petalBaseColor ?? map.innerPetalColor;
+    if (!map.petalColor || !petalBaseColor || !map.petalTipColor) {
+      throw new Error("Poppy map must define its petal gradient colors.");
     }
     for (const petal of map.petals) {
       if (petal.visible === false) {
         continue;
       }
-      drawPetal(context, petal, map.petalColor, map.innerPetalColor);
+      drawPetal(context, petal, map.petalColor, petalBaseColor, map.petalTipColor);
     }
   }
   if (layer === "center" || layer === "all") {
-    drawCenter(context, map.center);
+    const centerProfile = map.centerProfile;
+    if (!centerProfile || centerProfile.stamenColors.length === 0) {
+      throw new Error("Poppy map must define its center and stamen colors.");
+    }
+    drawCenter(
+      context,
+      map.center,
+      centerProfile.color,
+      centerProfile.stamenColors,
+    );
   }
   return context.getImageData(0, 0, size, size);
 }

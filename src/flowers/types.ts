@@ -40,6 +40,17 @@ export interface FlowerCenterProfile {
   stamenCount?: number;
 }
 
+export interface FlowerColorVariant {
+  name: string;
+  weight: number;
+  petalBase: string;
+  petalMain: string;
+  petalTip: string;
+  centerCore?: string;
+  centerStamen?: string;
+  emissiveIntensity?: number;
+}
+
 export interface FlowerMap {
   type: string;
   seed: number;
@@ -50,7 +61,9 @@ export interface FlowerMap {
   depth: number;
   petals: PetalParameters[];
   stem: StemParameters;
+  petalBaseColor?: string;
   petalColor?: string;
+  petalTipColor?: string;
   innerPetalColor?: string;
   petalEmissiveIntensity?: number;
   petalLightness?: number;
@@ -110,20 +123,13 @@ export type FlowerRenderLayer = "stem" | "petals" | "center" | "all";
 
 export interface FlowerPreset {
   type: string;
+  description?: string;
   palette: {
     hueRange?: [number, number][];
     saturation?: number;
     value?: number;
     edgeSaturation?: number;
-    petalColors?: readonly {
-      name: string;
-      hex: string;
-      emissiveIntensity?: number;
-    }[];
-    innerPetalColor?: {
-      name: string;
-      hex: string;
-    };
+    variants?: readonly FlowerColorVariant[];
   };
   petalStyle: {
     count: number;
