@@ -198,8 +198,8 @@ function createPetal(
   const material = new MeshStandardMaterial({
     vertexColors: true,
     emissive: baseColor,
-    emissiveIntensity: map.petalEmissiveIntensity ?? 0,
-    roughness: 0.52,
+    emissiveIntensity: map.petalEmissiveIntensity ?? 0.06,
+    roughness: 0.58,
     metalness: 0.02,
     side: DoubleSide,
     polygonOffset: true,
@@ -293,10 +293,11 @@ function createTulipTepal(petal: PetalParameters, map: FlowerMap): Mesh {
         -0.16 * petalScale + axial * height + tipLift,
         Math.cos(angle) * surfaceRadius,
       );
+      const depthLift = 0.5 + 0.5 * petal.depth;
       colors.push(
-        Math.min(1, vertexColor.r * colorFactor * petal.depth),
-        Math.min(1, vertexColor.g * colorFactor * petal.depth),
-        Math.min(1, vertexColor.b * colorFactor * petal.depth),
+        Math.min(1, vertexColor.r * colorFactor * depthLift),
+        Math.min(1, vertexColor.g * colorFactor * depthLift),
+        Math.min(1, vertexColor.b * colorFactor * depthLift),
       );
     }
   }
@@ -321,8 +322,8 @@ function createTulipTepal(petal: PetalParameters, map: FlowerMap): Mesh {
   const material = new MeshStandardMaterial({
     vertexColors: true,
     emissive: baseColor,
-    emissiveIntensity: map.petalEmissiveIntensity ?? 0.035,
-    roughness: 0.38,
+    emissiveIntensity: map.petalEmissiveIntensity ?? 0.05,
+    roughness: 0.42,
     side: DoubleSide,
   });
   return new Mesh(geometry, material);
@@ -355,7 +356,7 @@ function createTulipLeaf(seed: number, index: number, scale: number): Mesh {
         directionZ * reach + directionX * lateral,
       );
       const colorFactor = 0.72 + axial * 0.16 + (1 - Math.abs(across)) * 0.12;
-      colors.push(0.2 * colorFactor, 0.5 * colorFactor, 0.23 * colorFactor);
+      colors.push(0.24 * colorFactor, 0.64 * colorFactor, 0.27 * colorFactor);
     }
   }
 
@@ -379,7 +380,9 @@ function createTulipLeaf(seed: number, index: number, scale: number): Mesh {
     geometry,
     new MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.75,
+      emissive: "#0c2b10",
+      emissiveIntensity: 0.1,
+      roughness: 0.68,
       side: DoubleSide,
     }),
   );
@@ -470,9 +473,12 @@ function createStem(
       point(stem.end),
     );
   }
+  const stemColor = new Color(stem.color);
   const material = new MeshStandardMaterial({
-    color: new Color(stem.color),
-    roughness: 0.85,
+    color: stemColor,
+    emissive: stemColor,
+    emissiveIntensity: 0.08,
+    roughness: 0.78,
   });
   const tubeScale = isBouquet ? 0.34 : 0.42;
   return new Mesh(

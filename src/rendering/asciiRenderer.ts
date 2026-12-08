@@ -14,17 +14,34 @@ export interface AsciiRenderOptions {
   transparentBackground?: boolean;
 }
 
-function luminance(red: number, green: number, blue: number): number {
-  return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+function brightness(red: number, green: number, blue: number): number {
+  const luma = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+  const peak = Math.max(red, green, blue) / 255;
+  return 0.55 * luma + 0.45 * peak;
 }
 
 function characterForLuminance(value: number): string {
-  const adjusted = Math.max(0, Math.min(1, value)) ** 0.9;
+  const adjusted = Math.max(0, Math.min(1, value)) ** 0.72;
   const index = Math.min(
     ASCII_SCALE.length - 1,
     Math.floor(adjusted * ASCII_SCALE.length),
   );
   return ASCII_SCALE[index];
+}
+
+function vividRgb(
+  red: number,
+  green: number,
+  blue: number,
+): [number, number, number] {
+  const avg = (red + green + blue) / 3;
+  const saturationBoost = 1.38;
+  const brightnessBoost = 1.25;
+  return [
+    Math.min(255, Math.max(0, Math.round((avg + (red - avg) * saturationBoost) * brightnessBoost))),
+    Math.min(255, Math.max(0, Math.round((avg + (green - avg) * saturationBoost) * brightnessBoost))),
+    Math.min(255, Math.max(0, Math.round((avg + (blue - avg) * saturationBoost) * brightnessBoost))),
+  ];
 }
 
 export function renderAscii(
@@ -63,7 +80,7 @@ export class AsciiRenderer {
       throw new Error("Unable to create the ASCII canvas context.");
     }
     this.context = context;
-    this.context.font = `${this.cellHeight}px Consolas, monospace`;
+    this.context.font = `bold ${this.cellHeight}px Consolas, monospace`;
     this.context.textBaseline = "top";
 
     this.source = document.createElement("canvas");
@@ -138,9 +155,10 @@ export class AsciiRenderer {
         }
 
         const character = characterForLuminance(
-          luminance(red, green, blue) + this.noise[row * this.columns + column],
+          brightness(red, green, blue) + this.noise[row * this.columns + column],
         );
-        this.context.fillStyle = `rgb(${red} ${green} ${blue})`;
+        const [vividR, vividG, vividB] = vividRgb(red, green, blue);
+        this.context.fillStyle = `rgb(${vividR} ${vividG} ${vividB})`;
         this.context.fillText(
           character,
           column * this.cellWidth,

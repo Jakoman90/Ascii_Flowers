@@ -3,6 +3,7 @@ import {
   Color,
   DirectionalLight,
   Group,
+  HemisphereLight,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
@@ -56,14 +57,19 @@ export class ThreeBouquetRenderer {
     });
     this.renderer.setSize(width, height, false);
     this.renderer.setPixelRatio(1);
+
     this.scene.background = new Color("#000000");
-    this.scene.add(new AmbientLight(0xffffff, 1.6));
-    const keyLight = new DirectionalLight(0xffffff, 2.5);
+    this.scene.add(new HemisphereLight(0xfff5ea, 0x2a1828, 0.9));
+    this.scene.add(new AmbientLight(0xffffff, 0.45));
+    const keyLight = new DirectionalLight(0xffffff, 2.4);
     keyLight.position.set(-4, 12, 14);
     this.scene.add(keyLight);
-    const fillLight = new DirectionalLight(0xffeedd, 1.2);
+    const fillLight = new DirectionalLight(0xffeedd, 1.0);
     fillLight.position.set(8, 8, -10);
     this.scene.add(fillLight);
+    const lowerFill = new DirectionalLight(0xffe8d6, 0.45);
+    lowerFill.position.set(2, -6, 10);
+    this.scene.add(lowerFill);
     this.camera = new PerspectiveCamera(38, width / height, 0.1, 100);
     this.updateCamera();
 
