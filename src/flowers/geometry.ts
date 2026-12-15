@@ -2,10 +2,17 @@ import type { FlowerMap, PetalParameters, Point } from "./types.ts";
 import { Box3, Vector3 } from "three";
 import { TUCK_MARGIN } from "./bouquetConfig.ts";
 
-export const TULIP_PETAL_REFERENCE_LENGTH = 130;
-export const TULIP_PETAL_AXIAL_SEGMENTS = 24;
-export const TULIP_PETAL_ACROSS_SEGMENTS = 12;
-export const TULIP_PETAL_RADIAL_SCALE = 0.72;
+export const TULIP_PETAL_REFERENCE_LENGTH = 180;
+export const TULIP_PETAL_AXIAL_SEGMENTS = 28;
+export const TULIP_PETAL_ACROSS_SEGMENTS = 16;
+
+export const SUNFLOWER_PETAL_REFERENCE_LENGTH = 195;
+export const SUNFLOWER_PETAL_AXIAL_SEGMENTS = 28;
+export const SUNFLOWER_PETAL_ACROSS_SEGMENTS = 16;
+
+export const POPPY_PETAL_REFERENCE_LENGTH = 200;
+export const POPPY_PETAL_AXIAL_SEGMENTS = 28;
+export const POPPY_PETAL_ACROSS_SEGMENTS = 16;
 
 export const LILY_PETAL_REFERENCE_LENGTH = 250;
 export const LILY_PETAL_AXIAL_SEGMENTS = 28;
@@ -112,28 +119,93 @@ export function calculateLilyCrownRadius(
   return maximumReach / 0.01;
 }
 
-export function calculateTulipTepalRadius(
+export interface TulipTepalLocalPoint {
+  radial: number;
+  height: number;
+  lateral: number;
+}
+
+export function computeTulipTepalLocalPoint(
   axial: number,
   across: number,
-  noiseOffset: number,
-): number {
-  const radialProfile =
-    0.18 +
-    0.7 * Math.sin((axial * Math.PI) / 2) +
-    0.06 * Math.sin(axial * Math.PI);
-  const edgeScallop =
+  petal: PetalParameters,
+  innerWhorl: boolean,
+  closure = 0.55,
+): TulipTepalLocalPoint {
+  const WORLD_SCALE = 0.01;
+  const tulipScale = petal.length / TULIP_PETAL_REFERENCE_LENGTH;
+  const length = petal.length * WORLD_SCALE;
+  const tuck = Math.max(0, Math.min(0.34, petal.tuckBend ?? 0));
+  const closureOffset = (closure - tuck - 0.55) * 0.35;
+
+  const baseRadius = (innerWhorl ? 0.055 : 0.088) * tulipScale;
+  const baseHeight = (innerWhorl ? -0.3 : -0.34) * tulipScale;
+
+  const bellyCurve = Math.sin(axial ** 0.72 * Math.PI * 0.68);
+  const rimIncurve =
+    Math.max(0, (axial - 0.52) / 0.48) ** 1.5 *
+    (0.12 + closureOffset * 0.25);
+  const whorlScale = innerWhorl ? 0.93 : 1.02;
+  const gobletRadius =
+    (baseRadius +
+      length *
+        (0.34 * bellyCurve - rimIncurve) *
+        (1 - closureOffset * 0.25 * axial)) *
+    whorlScale;
+
+  const cupRise =
+    Math.sin(axial * Math.PI * 0.54) ** 0.88 *
+    (0.98 + 0.14 * (petal.cup - 0.95) + closureOffset * 0.35) *
+    length *
+    (innerWhorl ? 1.04 : 0.98);
+
+  const widthScale = (petal.width / 89) * (innerWhorl ? 1.05 : 0.96);
+  const widthEnvelope =
+    0.22 * (1 - axial) +
+    0.84 * Math.sin(axial ** 0.68 * Math.PI) ** 0.7 +
+    0.06 * axial;
+  const edgeNoise =
+    1 +
+    petal.edgeNoise[0] * Math.sin(axial * Math.PI * 7 + petal.noiseOffset) +
+    petal.edgeNoise[1] *
+      Math.sin(axial * Math.PI * 13 - petal.noiseOffset * 0.7);
+
+  const halfAngle = 0.68 * widthScale * widthEnvelope * edgeNoise;
+  const theta = across * halfAngle;
+
+  const crossCup =
+    -(across * across) * 0.028 * Math.sin(axial * Math.PI * 0.9) * tulipScale;
+  const midribKeel =
+    Math.exp(-((across / 0.22) ** 2)) *
+    0.018 *
+    Math.sin(axial * Math.PI * 0.85) *
+    tulipScale;
+  const r = Math.max(0.02, gobletRadius + crossCup + midribKeel);
+
+  const edgeRuffle =
+    Math.sin(axial * Math.PI * 4 + petal.noiseOffset) *
+    Math.abs(across) ** 1.8 *
     Math.sin(axial * Math.PI) *
-    (0.014 * Math.cos(across * Math.PI * 2 + noiseOffset));
-  return radialProfile + 0.025 * (1 - across * across) + edgeScallop;
+    0.022 *
+    petal.curl *
+    tulipScale;
+
+  return {
+    radial: r * Math.cos(theta),
+    height: baseHeight + cupRise + edgeRuffle,
+    lateral: r * Math.sin(theta),
+  };
 }
 
 export function calculateTulipCrownRadius(
   petals: readonly PetalParameters[],
+  closure = 0.55,
 ): number {
   let maximumReach = 0;
-  for (const petal of petals) {
+  for (let index = 0; index < petals.length; index += 1) {
+    const petal = petals[index];
     if (petal.visible === false) continue;
-    const petalScale = petal.length / TULIP_PETAL_REFERENCE_LENGTH;
+    const innerWhorl = index % 2 === 1;
     for (
       let axialIndex = 0;
       axialIndex <= TULIP_PETAL_AXIAL_SEGMENTS;
@@ -145,13 +217,259 @@ export function calculateTulipCrownRadius(
         acrossIndex <= TULIP_PETAL_ACROSS_SEGMENTS;
         acrossIndex += 1
       ) {
-        const across =
-          (acrossIndex / TULIP_PETAL_ACROSS_SEGMENTS) * 2 - 1;
-        const reach =
-          calculateTulipTepalRadius(axial, across, petal.noiseOffset) *
-          petalScale *
-          TULIP_PETAL_RADIAL_SCALE;
-        maximumReach = Math.max(maximumReach, reach);
+        const across = (acrossIndex / TULIP_PETAL_ACROSS_SEGMENTS) * 2 - 1;
+        const point = computeTulipTepalLocalPoint(
+          axial,
+          across,
+          petal,
+          innerWhorl,
+          closure,
+        );
+        const reach = Math.hypot(point.radial, point.lateral);
+        if (reach > maximumReach) {
+          maximumReach = reach;
+        }
+      }
+    }
+  }
+  return maximumReach / 0.01;
+}
+
+export interface SunflowerPetalLocalPoint {
+  radial: number;
+  height: number;
+  lateral: number;
+}
+
+export function computeSunflowerPetalLocalPoint(
+  axial: number,
+  across: number,
+  petal: PetalParameters,
+  innerWhorl: boolean,
+  closure = 0.55,
+): SunflowerPetalLocalPoint {
+  const WORLD_SCALE = 0.01;
+  const sunflowerScale = petal.length / SUNFLOWER_PETAL_REFERENCE_LENGTH;
+  const length = petal.length * WORLD_SCALE;
+  const halfWidthBase = petal.width * WORLD_SCALE * (innerWhorl ? 0.92 : 1.04);
+  const tuck = Math.max(0, Math.min(0.34, petal.tuckBend ?? 0));
+  const closureOffset = (closure - tuck - 0.55) * 0.35;
+
+  const baseRadius = (innerWhorl ? 0.66 : 0.78) * sunflowerScale;
+  const baseHeight = (innerWhorl ? 0.08 : -0.04) * sunflowerScale;
+
+  const radialProgress =
+    0.34 * axial + 0.66 * Math.sin((axial * Math.PI) / 2) ** 1.12;
+  const tipDroop = Math.max(0, (axial - 0.52) / 0.48) ** 1.65;
+  const radial =
+    baseRadius +
+    length *
+      (0.95 * radialProgress - 0.09 * tipDroop) *
+      (1 - closureOffset * 0.28 * axial);
+
+  const collarLift =
+    Math.sin(axial * Math.PI * 0.62) ** 0.82 *
+    (0.34 + 0.16 * (petal.cup - 0.35) + closureOffset * 0.46) *
+    sunflowerScale *
+    (innerWhorl ? 1.26 : 0.88);
+  const tipDroopDrop =
+    tipDroop *
+    (0.3 + 0.22 * petal.curl) *
+    sunflowerScale *
+    (innerWhorl ? 0.82 : 1.14);
+
+  const belly = Math.sin(Math.pow(axial, 0.68) * Math.PI);
+  const widthEnvelope =
+    (0.16 * (1 - axial) + 0.88 * Math.pow(belly, 1.15)) *
+    (1 - 0.35 * Math.pow(axial, 2.2));
+  const edgeNoise =
+    1 +
+    petal.edgeNoise[0] * Math.sin(axial * Math.PI * 7 + petal.noiseOffset) +
+    petal.edgeNoise[1] *
+      Math.sin(axial * Math.PI * 13 - petal.noiseOffset * 0.7);
+  const lateral = halfWidthBase * widthEnvelope * edgeNoise * across;
+
+  const crossCup =
+    across * across * 0.095 * Math.sin(axial * Math.PI * 0.9) * sunflowerScale;
+  const veinPleats =
+    (Math.cos(across * Math.PI * 2) * 0.01 -
+      Math.exp(-((across / 0.18) ** 2)) * 0.016) *
+    Math.sin(axial * Math.PI * 0.92) *
+    sunflowerScale;
+  const marginWave =
+    Math.sin(axial * Math.PI * 5 + petal.noiseOffset) *
+    Math.abs(across) ** 1.65 *
+    Math.sin(axial * Math.PI) *
+    0.048 *
+    petal.curl *
+    sunflowerScale;
+
+  return {
+    radial,
+    height:
+      baseHeight +
+      collarLift -
+      tipDroopDrop +
+      crossCup +
+      veinPleats +
+      marginWave,
+    lateral,
+  };
+}
+
+export function calculateSunflowerCrownRadius(
+  petals: readonly PetalParameters[],
+  closure = 0.55,
+): number {
+  let maximumReach = 0;
+  for (let index = 0; index < petals.length; index += 1) {
+    const petal = petals[index];
+    if (petal.visible === false) continue;
+    const innerWhorl = index % 2 === 1;
+    for (
+      let axialIndex = 0;
+      axialIndex <= SUNFLOWER_PETAL_AXIAL_SEGMENTS;
+      axialIndex += 1
+    ) {
+      const axial = axialIndex / SUNFLOWER_PETAL_AXIAL_SEGMENTS;
+      for (
+        let acrossIndex = 0;
+        acrossIndex <= SUNFLOWER_PETAL_ACROSS_SEGMENTS;
+        acrossIndex += 1
+      ) {
+        const across = (acrossIndex / SUNFLOWER_PETAL_ACROSS_SEGMENTS) * 2 - 1;
+        const point = computeSunflowerPetalLocalPoint(
+          axial,
+          across,
+          petal,
+          innerWhorl,
+          closure,
+        );
+        const reach = Math.hypot(point.radial, point.lateral);
+        if (reach > maximumReach) {
+          maximumReach = reach;
+        }
+      }
+    }
+  }
+  return maximumReach / 0.01;
+}
+
+export interface PoppyPetalLocalPoint {
+  radial: number;
+  height: number;
+  lateral: number;
+}
+
+export function computePoppyPetalLocalPoint(
+  axial: number,
+  across: number,
+  petal: PetalParameters,
+  innerWhorl: boolean,
+  closure = 0.55,
+): PoppyPetalLocalPoint {
+  const WORLD_SCALE = 0.01;
+  const poppyScale = petal.length / POPPY_PETAL_REFERENCE_LENGTH;
+  const length = petal.length * WORLD_SCALE;
+  const widthRatio = petal.width / Math.max(petal.length, 1);
+  const tuck = Math.max(0, Math.min(0.34, petal.tuckBend ?? 0));
+  const closureOffset = (closure - tuck - 0.55) * 0.35;
+
+  const baseRadius = (innerWhorl ? 0.055 : 0.085) * poppyScale;
+  const baseHeight = (innerWhorl ? -0.02 : -0.14) * poppyScale;
+
+  const radialProgress =
+    0.22 * axial + 0.78 * Math.sin((axial * Math.PI) / 2) ** 1.12;
+  const marginFlare = Math.max(0, (axial - 0.74) / 0.26) ** 1.5;
+  const r =
+    baseRadius +
+    length *
+      (0.82 * radialProgress + 0.04 * marginFlare) *
+      (1 - closureOffset * 0.32 * axial);
+
+  const bowlCup =
+    Math.sin(axial * Math.PI * 0.62) ** 0.78 *
+    (0.72 + 0.28 * (petal.cup - 0.65) + closureOffset * 0.45) *
+    poppyScale *
+    (innerWhorl ? 1.18 : 0.92);
+
+  const flareDrop = marginFlare * (0.09 + 0.06 * petal.curl) * poppyScale;
+
+  const widthEnvelope =
+    0.11 * (1 - axial) +
+    0.94 * Math.sin(axial ** 0.7 * Math.PI * 0.92) ** 0.72;
+  const edgeNoise =
+    1 +
+    petal.edgeNoise[0] * Math.sin(axial * Math.PI * 6 + petal.noiseOffset) +
+    petal.edgeNoise[1] *
+      Math.sin(axial * Math.PI * 11 - petal.noiseOffset * 0.7);
+  const maxHalfAngle = Math.min(
+    Math.PI * 0.42,
+    (0.62 + 0.28 * widthRatio) * (innerWhorl ? 0.92 : 1.04),
+  );
+  const halfAngle = maxHalfAngle * widthEnvelope * edgeNoise;
+  const theta = across * halfAngle;
+
+  const radial = r * Math.cos(theta);
+  const lateral = r * Math.sin(theta);
+
+  const crossBowl =
+    across * across * 0.22 * Math.sin(axial * Math.PI * 0.85) * poppyScale;
+
+  const crepePleat =
+    Math.sin(across * Math.PI * 6 + petal.noiseOffset * 1.7) *
+    Math.sin(axial * Math.PI) ** 0.8 *
+    axial ** 0.6 *
+    0.036 *
+    poppyScale;
+
+  const edgeRuffle =
+    Math.sin(axial * Math.PI * 5.5 + petal.noiseOffset) *
+    Math.abs(across) ** 1.5 *
+    Math.sin(axial * Math.PI) *
+    0.075 *
+    petal.curl *
+    poppyScale;
+
+  return {
+    radial,
+    height: baseHeight + bowlCup - flareDrop + crossBowl + crepePleat + edgeRuffle,
+    lateral,
+  };
+}
+
+export function calculatePoppyCrownRadius(
+  petals: readonly PetalParameters[],
+  closure = 0.55,
+): number {
+  let maximumReach = 0;
+  for (let index = 0; index < petals.length; index += 1) {
+    const petal = petals[index];
+    if (petal.visible === false) continue;
+    const innerWhorl = index % 2 === 1;
+    for (
+      let axialIndex = 0;
+      axialIndex <= POPPY_PETAL_AXIAL_SEGMENTS;
+      axialIndex += 1
+    ) {
+      const axial = axialIndex / POPPY_PETAL_AXIAL_SEGMENTS;
+      for (
+        let acrossIndex = 0;
+        acrossIndex <= POPPY_PETAL_ACROSS_SEGMENTS;
+        acrossIndex += 1
+      ) {
+        const across = (acrossIndex / POPPY_PETAL_ACROSS_SEGMENTS) * 2 - 1;
+        const point = computePoppyPetalLocalPoint(
+          axial,
+          across,
+          petal,
+          innerWhorl,
+          closure,
+        );
+        const reach = Math.hypot(point.radial, point.lateral);
+        if (reach > maximumReach) {
+          maximumReach = reach;
+        }
       }
     }
   }
@@ -282,13 +600,15 @@ export function calculateFlowerBoundingRadius(
 }
 
 export function updateFlowerBoundingRadius(flower: FlowerMap): void {
+  const closure = flower.petals[0]?.corollaClosure ?? 0.55;
   flower.boundingRadius = flower.type === "tulip"
-    ? calculateTulipCrownRadius(flower.petals)
+    ? calculateTulipCrownRadius(flower.petals, closure)
     : flower.type === "lily"
-    ? calculateLilyCrownRadius(
-        flower.petals,
-        flower.petals[0]?.corollaClosure ?? 0.55,
-      )
+    ? calculateLilyCrownRadius(flower.petals, closure)
+    : flower.type === "sunflower"
+    ? calculateSunflowerCrownRadius(flower.petals, closure)
+    : flower.type === "poppy"
+    ? calculatePoppyCrownRadius(flower.petals, closure)
     : calculateFlowerBoundingRadius(flower.center, flower.petals);
 }
 

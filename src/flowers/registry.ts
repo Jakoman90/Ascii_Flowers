@@ -7,13 +7,11 @@ import { tulipGenerator } from "./tulip.ts";
 
 export const bouquetGenerator = createMixedBouquetGenerator(
   [
-    { generator: lilyGenerator, count: 3, role: "hero" },
-    //{ generator: lilyGenerator, role: "secondary" },
-    { generator: lilyGenerator, role: "filler" },
-    //{ generator: sunflowerGenerator, count: 1, role: "hero" },
+    { generator: lilyGenerator, count: 1, role: "hero" },
+    { generator: sunflowerGenerator, count: 1, role: "hero" },
     { generator: tulipGenerator, role: "secondary" },
-    //{ generator: poppyGenerator, role: "secondary" },
-    //{ generator: poppyGenerator, role: "filler" },
+    { generator: poppyGenerator, role: "secondary" },
+    { generator: poppyGenerator, role: "filler" },
   ],
   { targetRadius: TARGET_BOUQUET_RADIUS },
 );

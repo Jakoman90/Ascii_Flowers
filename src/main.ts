@@ -1,6 +1,8 @@
 import { bouquetGenerator } from "./flowers/registry.ts";
 import { lilyGenerator } from "./flowers/lily.ts";
+import { poppyGenerator } from "./flowers/poppy.ts";
 import { SeededRandom } from "./flowers/random.ts";
+import { sunflowerGenerator } from "./flowers/sunflower.ts";
 import { tulipGenerator } from "./flowers/tulip.ts";
 import { AsciiRenderer } from "./rendering/asciiRenderer.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
@@ -22,18 +24,24 @@ function main(): void {
   const previewFlower = query.get("flower");
   const isTulipPreview = previewFlower === "tulip";
   const isLilyPreview = previewFlower === "lily";
+  const isPoppyPreview = previewFlower === "poppy";
+  const isSunflowerPreview = previewFlower === "sunflower";
   const flower = isLilyPreview
     ? lilyGenerator.createMap(seed)
     : isTulipPreview
     ? tulipGenerator.createMap(seed)
+    : isPoppyPreview
+    ? poppyGenerator.createMap(seed)
+    : isSunflowerPreview
+    ? sunflowerGenerator.createMap(seed)
     : bouquetGenerator.createMap(seed);
   const threeRenderer = new ThreeBouquetRenderer(flower, 1024, 768);
   if (isTulipPreview) {
-    threeRenderer.cameraDistance = 7.5;
-    threeRenderer.cameraElevation = 0.3;
-    threeRenderer.cameraTargetY = -0.25;
+    threeRenderer.cameraDistance = 8.4;
+    threeRenderer.cameraElevation = 0.52;
+    threeRenderer.cameraTargetY = 0.05;
     threeRenderer.updateCamera();
-  } else if (isLilyPreview) {
+  } else if (isLilyPreview || isPoppyPreview || isSunflowerPreview) {
     threeRenderer.cameraDistance = 8.4;
     threeRenderer.cameraElevation = 0.68;
     threeRenderer.cameraTargetY = 0.05;

@@ -4,6 +4,8 @@ import {
   calculateDominantBottomShell,
   calculateLilyCrownRadius,
   calculatePetalBounds,
+  calculatePoppyCrownRadius,
+  calculateSunflowerCrownRadius,
   calculateTulipCrownRadius,
   computeCrownRadius,
   updateFlowerBoundingRadius,
@@ -623,9 +625,13 @@ function buildGeneratedFlower(
     width: p.width * scale,
   }));
   const crownRadius = map.type === "tulip"
-    ? calculateTulipCrownRadius(scaledPetals)
+    ? calculateTulipCrownRadius(scaledPetals, closure)
     : map.type === "lily"
     ? calculateLilyCrownRadius(scaledPetals, closure)
+    : map.type === "sunflower"
+    ? calculateSunflowerCrownRadius(scaledPetals, closure)
+    : map.type === "poppy"
+    ? calculatePoppyCrownRadius(scaledPetals, closure)
     : computeCrownRadius({ ...map, petals: scaledPetals }, closure);
   const packingRadius = crownRadius * spacingMultiplier * PACKING_TIGHTNESS;
 
