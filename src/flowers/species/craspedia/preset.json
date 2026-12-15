@@ -1,0 +1,72 @@
+{
+  "type": "craspedia",
+  "description": "Craspedia (Pycnosorus globosus / Craspedia globosa) filler a capolino composto sferico giallo oro con oltre 100 ciuffi tubulosi a fillotassi sferica su stelo sottile",
+  "palette": {
+    "variants": [
+      {
+        "name": "Golf Beauty Gold (Giallo Oro Classico)",
+        "weight": 0.5,
+        "petalBase": "#C98A06",
+        "petalMain": "#FFD00A",
+        "petalTip": "#FFF066",
+        "throatColor": "#9E6404",
+        "spotColor": "#B57806",
+        "centerCore": "#788552",
+        "centerStamen": "#FFE63B",
+        "stigmaColor": "#E8A80C",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Sunball Canary (Giallo Canarino Vivo)",
+        "weight": 0.25,
+        "petalBase": "#D9A40A",
+        "petalMain": "#FFE01A",
+        "petalTip": "#FFF680",
+        "throatColor": "#AD7A08",
+        "spotColor": "#C4900A",
+        "centerCore": "#82915C",
+        "centerStamen": "#FFF052",
+        "stigmaColor": "#F0BE14",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Ochre Drumstick (Giallo Senape Caldo)",
+        "weight": 0.15,
+        "petalBase": "#B56E08",
+        "petalMain": "#F2B414",
+        "petalTip": "#FFE05C",
+        "throatColor": "#8C4E06",
+        "spotColor": "#A36208",
+        "centerCore": "#6E7848",
+        "centerStamen": "#FFD433",
+        "stigmaColor": "#D98C0E",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Lemon Pompom (Giallo Limone Chiaro)",
+        "weight": 0.1,
+        "petalBase": "#D4B418",
+        "petalMain": "#FFF04A",
+        "petalTip": "#FFFAA8",
+        "throatColor": "#A88A10",
+        "spotColor": "#C2A214",
+        "centerCore": "#8A9966",
+        "centerStamen": "#FFF77A",
+        "stigmaColor": "#E6CC24",
+        "emissiveIntensity": 0.08
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 6,
+    "samples": 64,
+    "edgeNoise": [0.02, 0.01],
+    "curl": [0.22, 0.36],
+    "cup": [0.48, 0.64]
+  },
+  "animation": {
+    "rotationSpeed": 0.028,
+    "swayAmplitude": 0.024,
+    "swaySpeed": 0.72
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "type": "lavender",
+  "description": "Lavanda inglese (Lavandula angustifolia) filler a spiga verticale interrotta con 6 verticillastri spaziati, calici vellutati viola-blu e corolle bilabiate lilla",
+  "palette": {
+    "variants": [
+      {
+        "name": "Hidcote Violet (Viola Intenso e Calice Vellutato)",
+        "weight": 0.4,
+        "petalBase": "#6E38C2",
+        "petalMain": "#A262F5",
+        "petalTip": "#D4B3FF",
+        "throatColor": "#E6D4FF",
+        "spotColor": "#5A448C",
+        "centerCore": "#7E9C6E",
+        "centerStamen": "#F2D272",
+        "stigmaColor": "#CBB3F5",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Munstead Lilac (Lilla Inglese e Calice Blu-Viola)",
+        "weight": 0.3,
+        "petalBase": "#7C58C9",
+        "petalMain": "#B896F5",
+        "petalTip": "#E3D1FF",
+        "throatColor": "#F2E8FF",
+        "spotColor": "#64529E",
+        "centerCore": "#8CA87E",
+        "centerStamen": "#F5DB82",
+        "stigmaColor": "#D9C7FF",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Provence Lavender (Lavanda Provenzale Chiaro)",
+        "weight": 0.18,
+        "petalBase": "#8E6AD6",
+        "petalMain": "#C9ADFF",
+        "petalTip": "#EFE3FF",
+        "throatColor": "#FFFFFF",
+        "spotColor": "#725EA6",
+        "centerCore": "#92AD84",
+        "centerStamen": "#F7E28B",
+        "stigmaColor": "#E5D6FF",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Rosea Blush (Lavanda Rosa Lilla)",
+        "weight": 0.12,
+        "petalBase": "#A6529E",
+        "petalMain": "#DC8CD4",
+        "petalTip": "#F7C9F2",
+        "throatColor": "#FFF0FD",
+        "spotColor": "#7D4A80",
+        "centerCore": "#86A378",
+        "centerStamen": "#F5D882",
+        "stigmaColor": "#F0C2EB",
+        "emissiveIntensity": 0.08
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 18,
+    "samples": 64,
+    "edgeNoise": [0.024, 0.012],
+    "curl": [0.28, 0.46],
+    "cup": [0.42, 0.62]
+  },
+  "animation": {
+    "rotationSpeed": 0.03,
+    "swayAmplitude": 0.022,
+    "swaySpeed": 0.68
+  }
+}

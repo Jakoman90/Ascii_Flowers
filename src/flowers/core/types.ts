@@ -1,10 +1,13 @@
 import type { Group, Mesh } from "three";
 
 export type FlowerSpeciesId =
+  | "craspedia"
   | "daisy"
+  | "lavender"
   | "lily"
   | "peony"
   | "poppy"
+  | "snapdragon"
   | "sunflower"
   | "tulip";
 

@@ -4,8 +4,8 @@ import { TARGET_BOUQUET_RADIUS } from "./config.ts";
 import { createMixedBouquetGenerator } from "./layout.ts";
 
 export type HeroSpecies = "lily" | "peony" | "sunflower";
-export type SecondarySpecies = "poppy" | "tulip";
-export type FillerSpecies = "daisy" | "poppy" | "tulip";
+export type SecondarySpecies = "poppy" | "snapdragon" | "tulip";
+export type FillerSpecies = "craspedia" | "daisy" | "lavender" | "poppy" | "tulip";
 
 export interface BouquetSpeciesSelection {
   enabled: boolean;
@@ -19,8 +19,8 @@ export interface BouquetSelection {
 }
 
 export const HERO_SPECIES: readonly HeroSpecies[] = ["lily", "peony", "sunflower"];
-export const SECONDARY_SPECIES: readonly SecondarySpecies[] = ["poppy", "tulip"];
-export const FILLER_SPECIES: readonly FillerSpecies[] = ["daisy", "poppy", "tulip"];
+export const SECONDARY_SPECIES: readonly SecondarySpecies[] = ["poppy", "snapdragon", "tulip"];
+export const FILLER_SPECIES: readonly FillerSpecies[] = ["craspedia", "daisy", "lavender", "poppy", "tulip"];
 
 export const HERO_MIN_COUNT = 0;
 export const HERO_MAX_COUNT = 4;
@@ -38,11 +38,14 @@ const HERO_GENERATORS: Record<HeroSpecies, FlowerGenerator> = {
 
 const SECONDARY_GENERATORS: Record<SecondarySpecies, FlowerGenerator> = {
   poppy: FLOWER_CATALOG.poppy.generator,
+  snapdragon: FLOWER_CATALOG.snapdragon.generator,
   tulip: FLOWER_CATALOG.tulip.generator,
 };
 
 const FILLER_GENERATORS: Record<FillerSpecies, FlowerGenerator> = {
+  craspedia: FLOWER_CATALOG.craspedia.generator,
   daisy: FLOWER_CATALOG.daisy.generator,
+  lavender: FLOWER_CATALOG.lavender.generator,
   poppy: FLOWER_CATALOG.poppy.generator,
   tulip: FLOWER_CATALOG.tulip.generator,
 };
@@ -55,10 +58,13 @@ export const DEFAULT_BOUQUET_SELECTION: BouquetSelection = {
   },
   secondary: {
     poppy: { enabled: true },
+    snapdragon: { enabled: true },
     tulip: { enabled: true },
   },
   filler: {
+    craspedia: { enabled: true },
     daisy: { enabled: true },
+    lavender: { enabled: true },
     poppy: { enabled: true },
     tulip: { enabled: false },
   },
@@ -114,10 +120,13 @@ export function cloneBouquetSelection(selection: BouquetSelection): BouquetSelec
     },
     secondary: {
       poppy: { ...selection.secondary.poppy },
+      snapdragon: { ...selection.secondary.snapdragon },
       tulip: { ...selection.secondary.tulip },
     },
     filler: {
+      craspedia: { ...selection.filler.craspedia },
       daisy: { ...selection.filler.daisy },
+      lavender: { ...selection.filler.lavender },
       poppy: { ...selection.filler.poppy },
       tulip: { ...selection.filler.tulip },
     },
@@ -133,10 +142,13 @@ export function createEmptyBouquetSelection(): BouquetSelection {
     },
     secondary: {
       poppy: { enabled: false },
+      snapdragon: { enabled: false },
       tulip: { enabled: false },
     },
     filler: {
+      craspedia: { enabled: false },
       daisy: { enabled: false },
+      lavender: { enabled: false },
       poppy: { enabled: false },
       tulip: { enabled: false },
     },
@@ -175,15 +187,27 @@ export function sanitizeBouquetSelection(raw: unknown): BouquetSelection {
         secondaryRaw.poppy,
         DEFAULT_BOUQUET_SELECTION.secondary.poppy,
       ),
+      snapdragon: sanitizeAdaptiveItem(
+        secondaryRaw.snapdragon,
+        DEFAULT_BOUQUET_SELECTION.secondary.snapdragon,
+      ),
       tulip: sanitizeAdaptiveItem(
         secondaryRaw.tulip,
         DEFAULT_BOUQUET_SELECTION.secondary.tulip,
       ),
     },
     filler: {
+      craspedia: sanitizeAdaptiveItem(
+        fillerRaw.craspedia,
+        DEFAULT_BOUQUET_SELECTION.filler.craspedia,
+      ),
       daisy: sanitizeAdaptiveItem(
         fillerRaw.daisy,
         DEFAULT_BOUQUET_SELECTION.filler.daisy,
+      ),
+      lavender: sanitizeAdaptiveItem(
+        fillerRaw.lavender,
+        DEFAULT_BOUQUET_SELECTION.filler.lavender,
       ),
       poppy: sanitizeAdaptiveItem(
         fillerRaw.poppy,
@@ -344,7 +368,10 @@ export function decodeBouquetSelection(encoded: string): BouquetSelection | null
           enabled: count >= 1,
           count,
         };
-      } else if (roleKey === "s" && (species === "poppy" || species === "tulip")) {
+      } else if (
+        roleKey === "s" &&
+        (species === "poppy" || species === "snapdragon" || species === "tulip")
+      ) {
         if (!value || value === "auto") {
           result.secondary[species] = { enabled: true };
         } else {
@@ -362,7 +389,11 @@ export function decodeBouquetSelection(encoded: string): BouquetSelection | null
         }
       } else if (
         roleKey === "f" &&
-        (species === "daisy" || species === "poppy" || species === "tulip")
+        (species === "craspedia" ||
+          species === "daisy" ||
+          species === "lavender" ||
+          species === "poppy" ||
+          species === "tulip")
       ) {
         if (!value || value === "auto") {
           result.filler[species] = { enabled: true };

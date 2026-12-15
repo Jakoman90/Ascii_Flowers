@@ -1,0 +1,72 @@
+{
+  "type": "snapdragon",
+  "description": "Bocca di leone (Antirrhinum majus) a racemo verticale con fiori bilabiati, palato dorato-arancio, boccioli rosati e apice verde",
+  "palette": {
+    "variants": [
+      {
+        "name": "Blush Pink (Rosa Pastello e Gola Oro)",
+        "weight": 0.4,
+        "petalBase": "#D95F8C",
+        "petalMain": "#F7A8C4",
+        "petalTip": "#FFD9E8",
+        "throatColor": "#FFB84D",
+        "spotColor": "#B83B6B",
+        "centerCore": "#6B9E3E",
+        "centerStamen": "#F5D254",
+        "stigmaColor": "#E8B8C8",
+        "emissiveIntensity": 0.07
+      },
+      {
+        "name": "Ivory Pearl (Bianco Perla e Pesca)",
+        "weight": 0.25,
+        "petalBase": "#E8C6CC",
+        "petalMain": "#F7EFF1",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#F5D47A",
+        "spotColor": "#D49EA8",
+        "centerCore": "#6E9940",
+        "centerStamen": "#F2D266",
+        "stigmaColor": "#F0E6E8",
+        "emissiveIntensity": 0.06
+      },
+      {
+        "name": "Orchid Magenta (Magenta e Arancio Vivo)",
+        "weight": 0.2,
+        "petalBase": "#A63C8A",
+        "petalMain": "#D968B8",
+        "petalTip": "#F5AEE2",
+        "throatColor": "#FF8C24",
+        "spotColor": "#7D2266",
+        "centerCore": "#5C8234",
+        "centerStamen": "#FFC233",
+        "stigmaColor": "#E6A8D4",
+        "emissiveIntensity": 0.07
+      },
+      {
+        "name": "Apricot Sunset (Albicocca e Oro)",
+        "weight": 0.15,
+        "petalBase": "#E05A36",
+        "petalMain": "#FF9666",
+        "petalTip": "#FFD1B3",
+        "throatColor": "#FFE04D",
+        "spotColor": "#BA3D22",
+        "centerCore": "#6B993C",
+        "centerStamen": "#FFD84A",
+        "stigmaColor": "#F2C4B0",
+        "emissiveIntensity": 0.07
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 18,
+    "samples": 64,
+    "edgeNoise": [0.025, 0.012],
+    "curl": [0.32, 0.52],
+    "cup": [0.46, 0.68]
+  },
+  "animation": {
+    "rotationSpeed": 0.028,
+    "swayAmplitude": 0.018,
+    "swaySpeed": 0.58
+  }
+}

@@ -326,7 +326,7 @@ export const peonyGenerator: FlowerGenerator = {
     scale: 0.86,
     role: "hero",
     visualWeight: 3,
-    spacingMultiplier: 1.06,
+    spacingMultiplier: 1.20,
     heightOffset: 0.1,
   },
   bouquetCenterScale: 0.85,
