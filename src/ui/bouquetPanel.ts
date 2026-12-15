@@ -1,15 +1,19 @@
 import {
   ADAPTIVE_MAX_FIXED_COUNT,
   ADAPTIVE_MIN_FIXED_COUNT,
+  FILLER_SPECIES,
   HERO_MAX_COUNT,
   HERO_MIN_COUNT,
+  HERO_SPECIES,
+  SECONDARY_SPECIES,
   cloneBouquetSelection,
   hasSelectedFlowers,
   type BouquetSelection,
   type FillerSpecies,
   type HeroSpecies,
   type SecondarySpecies,
-} from "../flowers/registry.ts";
+} from "../flowers/bouquet/selection.ts";
+import { getSpeciesLabel } from "../flowers/catalog.ts";
 
 export interface BouquetPanelCallbacks {
   onChange: (selection: BouquetSelection) => void;
@@ -23,22 +27,6 @@ export interface BouquetPanelController {
   setSelection: (selection: BouquetSelection) => void;
   destroy: () => void;
 }
-
-const HERO_LABELS: Record<HeroSpecies, string> = {
-  lily: "Giglio",
-  sunflower: "Girasole",
-};
-
-const SECONDARY_LABELS: Record<SecondarySpecies, string> = {
-  poppy: "Papavero",
-  tulip: "Tulipano",
-};
-
-const FILLER_LABELS: Record<FillerSpecies, string> = {
-  daisy: "Margherita",
-  poppy: "Papavero",
-  tulip: "Tulipano",
-};
 
 const ISOLATED_EVENTS = [
   "pointerdown",
@@ -134,7 +122,7 @@ export function createBouquetPanel(
 
   // === HERO SECTION ===
   const heroSection = buildSection("Hero", "0–4 fiori");
-  for (const species of ["lily", "sunflower"] as const) {
+  for (const species of HERO_SPECIES) {
     const row = document.createElement("div");
     row.className = "bouquet-panel__row";
 
@@ -146,14 +134,15 @@ export function createBouquetPanel(
     checkbox.dataset.role = "hero";
     checkbox.dataset.species = species;
 
+    const speciesLabel = getSpeciesLabel(species);
     const nameSpan = document.createElement("span");
-    nameSpan.textContent = HERO_LABELS[species];
+    nameSpan.textContent = speciesLabel;
 
     label.append(checkbox, nameSpan);
 
     const select = document.createElement("select");
     select.className = "bouquet-panel__select";
-    select.setAttribute("aria-label", `Numero di ${HERO_LABELS[species]} (Hero)`);
+    select.setAttribute("aria-label", `Numero di ${speciesLabel} (Hero)`);
     select.dataset.role = "hero";
     select.dataset.species = species;
 
@@ -219,7 +208,7 @@ export function createBouquetPanel(
 
   // === SECONDARY SECTION ===
   const secondarySection = buildSection("Secondary", "Auto o 1–12");
-  for (const species of ["poppy", "tulip"] as const) {
+  for (const species of SECONDARY_SPECIES) {
     const row = document.createElement("div");
     row.className = "bouquet-panel__row";
 
@@ -231,13 +220,14 @@ export function createBouquetPanel(
     checkbox.dataset.role = "secondary";
     checkbox.dataset.species = species;
 
+    const speciesLabel = getSpeciesLabel(species);
     const nameSpan = document.createElement("span");
-    nameSpan.textContent = SECONDARY_LABELS[species];
+    nameSpan.textContent = speciesLabel;
 
     label.append(checkbox, nameSpan);
 
     const select = buildAdaptiveSelect(
-      `Modalità conteggio ${SECONDARY_LABELS[species]} (Secondary)`,
+      `Modalità conteggio ${speciesLabel} (Secondary)`,
     );
     select.dataset.role = "secondary";
     select.dataset.species = species;
@@ -269,7 +259,7 @@ export function createBouquetPanel(
 
   // === FILLER SECTION ===
   const fillerSection = buildSection("Filler", "Auto o 1–12");
-  for (const species of ["daisy", "poppy", "tulip"] as const) {
+  for (const species of FILLER_SPECIES) {
     const row = document.createElement("div");
     row.className = "bouquet-panel__row";
 
@@ -281,13 +271,14 @@ export function createBouquetPanel(
     checkbox.dataset.role = "filler";
     checkbox.dataset.species = species;
 
+    const speciesLabel = getSpeciesLabel(species);
     const nameSpan = document.createElement("span");
-    nameSpan.textContent = FILLER_LABELS[species];
+    nameSpan.textContent = speciesLabel;
 
     label.append(checkbox, nameSpan);
 
     const select = buildAdaptiveSelect(
-      `Modalità conteggio ${FILLER_LABELS[species]} (Filler)`,
+      `Modalità conteggio ${speciesLabel} (Filler)`,
     );
     select.dataset.role = "filler";
     select.dataset.species = species;

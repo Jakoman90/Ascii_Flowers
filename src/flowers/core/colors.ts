@@ -1,3 +1,6 @@
+import type { SeededRandom } from "./random.ts";
+import type { FlowerColorVariant, FlowerPreset } from "./types.ts";
+
 export type Rgb = [number, number, number];
 
 export function hexToRgb(hex: string): Rgb {
@@ -80,4 +83,82 @@ export function adjustHexBrightness(hex: string, factor: number): string {
   }
   const [hue, saturation, lightness] = rgbToHsl(hexToRgb(hex));
   return hslToHex(hue, saturation, Math.min(1, lightness * factor));
+}
+
+export interface ResolvedBotanicalPalette {
+  variant: FlowerColorVariant;
+  petalBaseColor: string;
+  petalColor: string;
+  petalTipColor: string;
+  petalThroatColor: string;
+  petalSpotColor: string;
+  centerCore: string;
+  centerStamen: string;
+  stigmaColor: string;
+}
+
+export function resolveBotanicalPalette(
+  random: SeededRandom,
+  preset: FlowerPreset,
+  speciesLabel: string,
+): ResolvedBotanicalPalette {
+  const variants = preset.palette.variants;
+  if (!variants?.length) {
+    throw new Error(
+      `${speciesLabel} preset must define at least one weighted color variant.`,
+    );
+  }
+  const variant = random.weightedChoice(variants);
+  if (
+    !variant.throatColor ||
+    !variant.spotColor ||
+    !variant.centerCore ||
+    !variant.centerStamen ||
+    !variant.stigmaColor
+  ) {
+    throw new Error(
+      `${speciesLabel} color variant "${variant.name}" must define throat, spot, center, stamen, and stigma colors.`,
+    );
+  }
+
+  const brightnessFactor = random.range(0.95, 1.04);
+  const petalBaseColor = adjustHexBrightness(variant.petalBase, brightnessFactor);
+  const petalColor = adjustHexBrightness(variant.petalMain, brightnessFactor);
+  const petalTipColor = adjustHexBrightness(variant.petalTip, brightnessFactor);
+  const petalThroatColor = adjustHexBrightness(
+    variant.throatColor,
+    brightnessFactor,
+  );
+  const petalSpotColor = adjustHexBrightness(variant.spotColor, brightnessFactor);
+  const centerCore = adjustHexBrightness(variant.centerCore, brightnessFactor);
+  const centerStamen = adjustHexBrightness(
+    variant.centerStamen,
+    brightnessFactor,
+  );
+  const stigmaColor = adjustHexBrightness(variant.stigmaColor, brightnessFactor);
+
+  for (const color of [
+    petalBaseColor,
+    petalColor,
+    petalTipColor,
+    petalThroatColor,
+    petalSpotColor,
+    centerCore,
+    centerStamen,
+    stigmaColor,
+  ]) {
+    hexToRgb(color);
+  }
+
+  return {
+    variant,
+    petalBaseColor,
+    petalColor,
+    petalTipColor,
+    petalThroatColor,
+    petalSpotColor,
+    centerCore,
+    centerStamen,
+    stigmaColor,
+  };
 }

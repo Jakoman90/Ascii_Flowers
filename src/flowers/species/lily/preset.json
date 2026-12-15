@@ -1,0 +1,72 @@
+{
+  "type": "lily",
+  "description": "Gigli orientali (Stargazer, Rosa Orientale, Casablanca Bianco Puro e Auratum Bianco-Oro) con 6 tepali ricurvi, stella verde lime alla gola, maculatura e 6 stami prominenti",
+  "palette": {
+    "variants": [
+      {
+        "name": "Stargazer Crimson (Bianco e Cremisi)",
+        "weight": 0.4,
+        "petalBase": "#B50B42",
+        "petalMain": "#F3EDF2",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#B4D148",
+        "spotColor": "#6B0627",
+        "centerCore": "#9DB84C",
+        "centerStamen": "#CC4414",
+        "stigmaColor": "#DEC0C8",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Oriental Rose Pink (Rosa e Magenta)",
+        "weight": 0.25,
+        "petalBase": "#D6155E",
+        "petalMain": "#F49EC4",
+        "petalTip": "#FFF7FB",
+        "throatColor": "#C4DA54",
+        "spotColor": "#8F0938",
+        "centerCore": "#A8C252",
+        "centerStamen": "#A3270D",
+        "stigmaColor": "#C998A8",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Casablanca Pure White (Bianco Puro)",
+        "weight": 0.2,
+        "petalBase": "#ECF2DF",
+        "petalMain": "#FFFFFF",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#B4D14A",
+        "spotColor": "#DFE8CD",
+        "centerCore": "#9AB84A",
+        "centerStamen": "#CC4414",
+        "stigmaColor": "#E8E3E5",
+        "emissiveIntensity": 0.04
+      },
+      {
+        "name": "Goldband Auratum (Bianco e Oro)",
+        "weight": 0.15,
+        "petalBase": "#E8A614",
+        "petalMain": "#FCFBF7",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#B8D14A",
+        "spotColor": "#7E1D2C",
+        "centerCore": "#9EB84C",
+        "centerStamen": "#C43D12",
+        "stigmaColor": "#E6D2D8",
+        "emissiveIntensity": 0.05
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 6,
+    "samples": 64,
+    "edgeNoise": [0.022, 0.012],
+    "curl": [0.42, 0.62],
+    "cup": [0.48, 0.68]
+  },
+  "animation": {
+    "rotationSpeed": 0.022,
+    "swayAmplitude": 0.014,
+    "swaySpeed": 0.5
+  }
+}

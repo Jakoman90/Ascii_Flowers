@@ -7,13 +7,9 @@ import {
   hasSelectedFlowers,
   loadPersistedBouquetSelection,
   type BouquetSelection,
-} from "./flowers/registry.ts";
-import { daisyGenerator } from "./flowers/daisy.ts";
-import { lilyGenerator } from "./flowers/lily.ts";
-import { poppyGenerator } from "./flowers/poppy.ts";
-import { SeededRandom } from "./flowers/random.ts";
-import { sunflowerGenerator } from "./flowers/sunflower.ts";
-import { tulipGenerator } from "./flowers/tulip.ts";
+} from "./flowers/bouquet/selection.ts";
+import { getFlowerModule } from "./flowers/catalog.ts";
+import { SeededRandom } from "./flowers/core/random.ts";
 import { AsciiRenderer } from "./rendering/asciiRenderer.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
 import { createBouquetPanel } from "./ui/bouquetPanel.ts";
@@ -54,51 +50,24 @@ function main(): void {
     : createRandomSeed();
 
   const previewFlower = query.get("flower");
-  const isTulipPreview = previewFlower === "tulip";
-  const isLilyPreview = previewFlower === "lily";
-  const isPoppyPreview = previewFlower === "poppy";
-  const isSunflowerPreview = previewFlower === "sunflower";
-  const isDaisyPreview = previewFlower === "daisy";
-  const isSingleFlowerPreview =
-    isLilyPreview ||
-    isTulipPreview ||
-    isPoppyPreview ||
-    isSunflowerPreview ||
-    isDaisyPreview;
+  const previewModule = previewFlower ? getFlowerModule(previewFlower) : undefined;
+  const isSingleFlowerPreview = Boolean(previewModule);
 
   let currentSelection = loadPersistedBouquetSelection(window.location.search);
 
-  const initialFlower = isLilyPreview
-    ? lilyGenerator.createMap(currentSeed)
-    : isTulipPreview
-      ? tulipGenerator.createMap(currentSeed)
-      : isPoppyPreview
-        ? poppyGenerator.createMap(currentSeed)
-        : isSunflowerPreview
-          ? sunflowerGenerator.createMap(currentSeed)
-          : isDaisyPreview
-            ? daisyGenerator.createMap(currentSeed)
-            : createBouquetGeneratorFromSelection(
-                hasSelectedFlowers(currentSelection)
-                  ? currentSelection
-                  : DEFAULT_BOUQUET_SELECTION,
-              ).createMap(currentSeed);
+  const initialFlower = previewModule
+    ? previewModule.generator.createMap(currentSeed)
+    : createBouquetGeneratorFromSelection(
+        hasSelectedFlowers(currentSelection)
+          ? currentSelection
+          : DEFAULT_BOUQUET_SELECTION,
+      ).createMap(currentSeed);
 
   const threeRenderer = new ThreeBouquetRenderer(initialFlower, 1024, 768);
-  if (isTulipPreview) {
-    threeRenderer.cameraDistance = 8.4;
-    threeRenderer.cameraElevation = 0.52;
-    threeRenderer.cameraTargetY = 0.05;
-    threeRenderer.updateCamera();
-  } else if (
-    isLilyPreview ||
-    isPoppyPreview ||
-    isSunflowerPreview ||
-    isDaisyPreview
-  ) {
-    threeRenderer.cameraDistance = 8.4;
-    threeRenderer.cameraElevation = 0.68;
-    threeRenderer.cameraTargetY = 0.05;
+  if (previewModule) {
+    threeRenderer.cameraDistance = previewModule.previewCamera.distance;
+    threeRenderer.cameraElevation = previewModule.previewCamera.elevation;
+    threeRenderer.cameraTargetY = previewModule.previewCamera.targetY;
     threeRenderer.updateCamera();
   }
 

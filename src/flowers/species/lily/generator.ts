@@ -1,8 +1,7 @@
-import flowerPresets from "./flower-presets.json";
-import { adjustHexBrightness, hexToRgb, rgbToHsl } from "./colors.ts";
-import { calculateLilyCrownRadius } from "./geometry.ts";
-import { numberPair } from "./presets.ts";
-import { SeededRandom } from "./random.ts";
+import rawPreset from "./preset.json";
+import { hexToRgb, resolveBotanicalPalette, rgbToHsl } from "../../core/colors.ts";
+import { normalizeFlowerPreset } from "../../core/presets.ts";
+import { SeededRandom } from "../../core/random.ts";
 import type {
   FlowerGenerator,
   FlowerMap,
@@ -10,22 +9,12 @@ import type {
   FlowerRenderLayer,
   PetalParameters,
   Point,
-} from "./types.ts";
+} from "../../core/types.ts";
+import { calculateLilyCrownRadius } from "./geometry.ts";
 
 const SIZE = 1000;
 
-const LILY_PRESET: FlowerPreset = {
-  ...flowerPresets.lily,
-  petalStyle: {
-    ...flowerPresets.lily.petalStyle,
-    edgeNoise: numberPair(
-      flowerPresets.lily.petalStyle.edgeNoise,
-      "lily.petalStyle.edgeNoise",
-    ),
-    curl: numberPair(flowerPresets.lily.petalStyle.curl, "lily.petalStyle.curl"),
-    cup: numberPair(flowerPresets.lily.petalStyle.cup, "lily.petalStyle.cup"),
-  },
-};
+const LILY_PRESET: FlowerPreset = normalizeFlowerPreset(rawPreset, "lily");
 
 export function createLilyMap(
   seed: number,
@@ -37,40 +26,8 @@ export function createLilyMap(
     y: 420 + random.range(-12, 12),
   };
 
-  const variants = preset.palette.variants;
-  if (!variants?.length) {
-    throw new Error("Lily preset must define at least one weighted color variant.");
-  }
-  const variant = random.weightedChoice(variants);
-  if (
-    !variant.throatColor ||
-    !variant.spotColor ||
-    !variant.centerCore ||
-    !variant.centerStamen ||
-    !variant.stigmaColor
-  ) {
-    throw new Error(
-      `Lily color variant "${variant.name}" must define throat, spot, center, stamen, and stigma colors.`,
-    );
-  }
-
-  const brightnessFactor = random.range(0.95, 1.04);
-  const petalBaseColor = adjustHexBrightness(variant.petalBase, brightnessFactor);
-  const petalColor = adjustHexBrightness(variant.petalMain, brightnessFactor);
-  const petalTipColor = adjustHexBrightness(variant.petalTip, brightnessFactor);
-  const petalThroatColor = adjustHexBrightness(
-    variant.throatColor,
-    brightnessFactor,
-  );
-  const petalSpotColor = adjustHexBrightness(variant.spotColor, brightnessFactor);
-  const centerCore = adjustHexBrightness(variant.centerCore, brightnessFactor);
-  const centerStamen = adjustHexBrightness(
-    variant.centerStamen,
-    brightnessFactor,
-  );
-  const stigmaColor = adjustHexBrightness(variant.stigmaColor, brightnessFactor);
-
-  for (const color of [
+  const {
+    variant,
     petalBaseColor,
     petalColor,
     petalTipColor,
@@ -79,9 +36,7 @@ export function createLilyMap(
     centerCore,
     centerStamen,
     stigmaColor,
-  ]) {
-    hexToRgb(color);
-  }
+  } = resolveBotanicalPalette(random, preset, "Lily");
 
   const [hue, saturation] = rgbToHsl(hexToRgb(petalBaseColor));
   const baseRotation = random.range(-0.18, 0.18);
@@ -358,6 +313,7 @@ export const lilyGenerator: FlowerGenerator = {
     heightOffset: 0.12,
   },
   bouquetCenterScale: 0.85,
+  calculateCrownRadius: calculateLilyCrownRadius,
   createMap: (seed: number) => createLilyMap(seed, LILY_PRESET),
   render: renderLily,
   renderLayer: (

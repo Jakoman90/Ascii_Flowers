@@ -1,15 +1,20 @@
-import { SeededRandom } from "./random.ts";
+import { getFlowerModule } from "../catalog.ts";
 import {
   calculateBoxOverlapRatio,
   calculateDominantBottomShell,
-  calculateLilyCrownRadius,
   calculatePetalBounds,
-  calculatePoppyCrownRadius,
-  calculateSunflowerCrownRadius,
-  calculateTulipCrownRadius,
   computeCrownRadius,
   updateFlowerBoundingRadius,
-} from "./geometry.ts";
+} from "../core/geometry.ts";
+import { SeededRandom } from "../core/random.ts";
+import type {
+  BouquetEntry,
+  BouquetFlowerRole,
+  FlowerGenerator,
+  FlowerMap,
+  MixedBouquetOptions,
+  Point,
+} from "../core/types.ts";
 import {
   BOUQUET_PRESETS,
   CROWN_GAP,
@@ -17,10 +22,11 @@ import {
   DOME_BASE_HEIGHT,
   DOME_EXPONENT,
   DOME_RISE,
-  ENABLE_GEAR_MESHING,
   ENABLE_DIRECTIONAL_CUPPING,
+  ENABLE_GEAR_MESHING,
   ENABLE_SHELL_TUCKING,
   FILLER_HEIGHT_OFFSET,
+  FILLER_RADIUS_OUTSET,
   FILLER_SCALE_MULTIPLIER,
   FILLER_SCALE_TIERS,
   FLOWER_COUNT,
@@ -31,21 +37,12 @@ import {
   PETAL_SCALE,
   POCKET_CONTACT_BONUS,
   SECONDARY_RADIUS_INSET,
-  FILLER_RADIUS_OUTSET,
   SELECTED_BOUQUET_PRESET,
   STEM_BUNDLE_BASE_RADIUS,
   TARGET_BOUQUET_RADIUS,
   TUCK_MARGIN,
-} from "./bouquetConfig.ts";
-import type { BouquetPreset } from "./bouquetConfig.ts";
-import type {
-  BouquetEntry,
-  BouquetFlowerRole,
-  FlowerGenerator,
-  FlowerMap,
-  MixedBouquetOptions,
-  Point,
-} from "./types.ts";
+} from "./config.ts";
+import type { BouquetPreset } from "./config.ts";
 
 interface BouquetLayout {
   x: number;
@@ -600,12 +597,14 @@ function adaptPetalsToCollisions(flowers: FlowerMap[]): void {
                 petal.curl + closestOverlap * 0.14,
               );
             }
-
           }
         }
       }
 
-      updateFlowerBoundingRadius(nonDominant);
+      updateFlowerBoundingRadius(
+        nonDominant,
+        getFlowerModule(nonDominant.type)?.generator.calculateCrownRadius,
+      );
     }
   }
 }
@@ -653,14 +652,8 @@ function buildGeneratedFlower(
     length: p.length * scale,
     width: p.width * scale,
   }));
-  const crownRadius = map.type === "tulip"
-    ? calculateTulipCrownRadius(scaledPetals, closure)
-    : map.type === "lily"
-    ? calculateLilyCrownRadius(scaledPetals, closure)
-    : map.type === "sunflower"
-    ? calculateSunflowerCrownRadius(scaledPetals, closure)
-    : map.type === "poppy"
-    ? calculatePoppyCrownRadius(scaledPetals, closure)
+  const crownRadius = generator.calculateCrownRadius
+    ? generator.calculateCrownRadius(scaledPetals, closure)
     : computeCrownRadius({ ...map, petals: scaledPetals }, closure);
   const packingRadius = crownRadius * spacingMultiplier * PACKING_TIGHTNESS;
 

@@ -1,0 +1,72 @@
+{
+  "type": "poppy",
+  "description": "Papavero comune e orientale (Papaver rhoeas / P. orientale) con 4 petali setosi in 2 verticilli, macchia basale scura, disco stigmatico a raggi e anello fitto di stami",
+  "palette": {
+    "variants": [
+      {
+        "name": "Flanders Scarlet (Rosso Scarlatto)",
+        "weight": 0.45,
+        "petalBase": "#D62412",
+        "petalMain": "#FF3B1F",
+        "petalTip": "#FF8A6B",
+        "throatColor": "#6E1B24",
+        "spotColor": "#3D1426",
+        "centerCore": "#8CB554",
+        "centerStamen": "#4E3454",
+        "stigmaColor": "#6E3558",
+        "emissiveIntensity": 0.09
+      },
+      {
+        "name": "Oriental Coral (Corallo Orientale)",
+        "weight": 0.25,
+        "petalBase": "#E64517",
+        "petalMain": "#FF6E3B",
+        "petalTip": "#FFB088",
+        "throatColor": "#78221E",
+        "spotColor": "#451628",
+        "centerCore": "#92BA5A",
+        "centerStamen": "#54385A",
+        "stigmaColor": "#753A5E",
+        "emissiveIntensity": 0.09
+      },
+      {
+        "name": "Shirley Rose (Rosa Pastello)",
+        "weight": 0.15,
+        "petalBase": "#E85C88",
+        "petalMain": "#FF9EBE",
+        "petalTip": "#FFF2F7",
+        "throatColor": "#FFE4EC",
+        "spotColor": "#A83058",
+        "centerCore": "#96BF60",
+        "centerStamen": "#524060",
+        "stigmaColor": "#753B5E",
+        "emissiveIntensity": 0.09
+      },
+      {
+        "name": "Bride White (Bianco Avorio)",
+        "weight": 0.15,
+        "petalBase": "#EDE6DC",
+        "petalMain": "#FCFBF7",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#5C1E2E",
+        "spotColor": "#3D1426",
+        "centerCore": "#8CB554",
+        "centerStamen": "#4E3454",
+        "stigmaColor": "#6E3558",
+        "emissiveIntensity": 0.09
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 4,
+    "samples": 64,
+    "edgeNoise": [0.042, 0.024],
+    "curl": [0.55, 0.82],
+    "cup": [0.64, 0.88]
+  },
+  "animation": {
+    "rotationSpeed": 0.05,
+    "swayAmplitude": 0.028,
+    "swaySpeed": 0.78
+  }
+}

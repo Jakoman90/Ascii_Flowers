@@ -1,0 +1,72 @@
+{
+  "type": "sunflower",
+  "description": "Girasoli botanici (Classic Golden, Sunburst Gold, Lemon Queen, Warm Amber) con 24 fiori del raggio su 2 verticilli, cuore arancio caldo, disco a fillotassi aurea e brattee involucrali",
+  "palette": {
+    "variants": [
+      {
+        "name": "Classic Golden (Giallo Oro e Cuore Arancio)",
+        "weight": 0.6,
+        "petalBase": "#F57C14",
+        "petalMain": "#FFCA28",
+        "petalTip": "#FFE86B",
+        "throatColor": "#E05A0B",
+        "spotColor": "#EE7818",
+        "centerCore": "#8A5222",
+        "centerStamen": "#FFD638",
+        "stigmaColor": "#B8722C",
+        "emissiveIntensity": 0.07
+      },
+      {
+        "name": "Sunburst Gold (Oro Solare e Mandarino)",
+        "weight": 0.2,
+        "petalBase": "#EB6810",
+        "petalMain": "#FFB524",
+        "petalTip": "#FFE066",
+        "throatColor": "#D64C0A",
+        "spotColor": "#E66E16",
+        "centerCore": "#8F5624",
+        "centerStamen": "#FFCA33",
+        "stigmaColor": "#BD7530",
+        "emissiveIntensity": 0.07
+      },
+      {
+        "name": "Lemon Queen (Giallo Limone e Cuore Miele)",
+        "weight": 0.12,
+        "petalBase": "#F29C1A",
+        "petalMain": "#FFE452",
+        "petalTip": "#FFF399",
+        "throatColor": "#DB7912",
+        "spotColor": "#EB941C",
+        "centerCore": "#945C28",
+        "centerStamen": "#FFDF4A",
+        "stigmaColor": "#B58236",
+        "emissiveIntensity": 0.07
+      },
+      {
+        "name": "Warm Amber (Ambra e Arancio Caldo)",
+        "weight": 0.08,
+        "petalBase": "#E05B12",
+        "petalMain": "#FFA124",
+        "petalTip": "#FFD25C",
+        "throatColor": "#C9440C",
+        "spotColor": "#DB5E16",
+        "centerCore": "#854D22",
+        "centerStamen": "#FFC93B",
+        "stigmaColor": "#B0682C",
+        "emissiveIntensity": 0.07
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 24,
+    "samples": 64,
+    "edgeNoise": [0.018, 0.008],
+    "curl": [0.24, 0.44],
+    "cup": [0.28, 0.46]
+  },
+  "animation": {
+    "rotationSpeed": 0.032,
+    "swayAmplitude": 0.016,
+    "swaySpeed": 0.62
+  }
+}

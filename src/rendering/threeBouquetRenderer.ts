@@ -11,7 +11,7 @@ import {
   Texture,
   WebGLRenderer,
 } from "three";
-import type { FlowerMap } from "../flowers/types.ts";
+import type { FlowerMap } from "../flowers/core/types.ts";
 import { buildBouquetScene } from "./threeBouquetScene.ts";
 
 export {

@@ -1,11 +1,7 @@
-import { createMixedBouquetGenerator } from "./bouquet.ts";
-import { TARGET_BOUQUET_RADIUS } from "./bouquetConfig.ts";
-import { daisyGenerator } from "./daisy.ts";
-import { lilyGenerator } from "./lily.ts";
-import { poppyGenerator } from "./poppy.ts";
-import { sunflowerGenerator } from "./sunflower.ts";
-import { tulipGenerator } from "./tulip.ts";
-import type { BouquetEntry, FlowerGenerator } from "./types.ts";
+import { FLOWER_CATALOG } from "../catalog.ts";
+import type { BouquetEntry, FlowerGenerator } from "../core/types.ts";
+import { TARGET_BOUQUET_RADIUS } from "./config.ts";
+import { createMixedBouquetGenerator } from "./layout.ts";
 
 export type HeroSpecies = "lily" | "sunflower";
 export type SecondarySpecies = "poppy" | "tulip";
@@ -35,19 +31,19 @@ export const BOUQUET_SELECTION_STORAGE_KEY = "ascii-flowers.bouquet-selection.v1
 export const BOUQUET_SELECTION_QUERY_PARAM = "mix";
 
 const HERO_GENERATORS: Record<HeroSpecies, FlowerGenerator> = {
-  lily: lilyGenerator,
-  sunflower: sunflowerGenerator,
+  lily: FLOWER_CATALOG.lily.generator,
+  sunflower: FLOWER_CATALOG.sunflower.generator,
 };
 
 const SECONDARY_GENERATORS: Record<SecondarySpecies, FlowerGenerator> = {
-  poppy: poppyGenerator,
-  tulip: tulipGenerator,
+  poppy: FLOWER_CATALOG.poppy.generator,
+  tulip: FLOWER_CATALOG.tulip.generator,
 };
 
 const FILLER_GENERATORS: Record<FillerSpecies, FlowerGenerator> = {
-  daisy: daisyGenerator,
-  poppy: poppyGenerator,
-  tulip: tulipGenerator,
+  daisy: FLOWER_CATALOG.daisy.generator,
+  poppy: FLOWER_CATALOG.poppy.generator,
+  tulip: FLOWER_CATALOG.tulip.generator,
 };
 
 export const DEFAULT_BOUQUET_SELECTION: BouquetSelection = {

@@ -1,8 +1,7 @@
-import flowerPresets from "./flower-presets.json";
-import { adjustHexBrightness, hexToRgb, rgbToHsl } from "./colors.ts";
-import { calculateTulipCrownRadius } from "./geometry.ts";
-import { numberPair } from "./presets.ts";
-import { SeededRandom } from "./random.ts";
+import rawPreset from "./preset.json";
+import { hexToRgb, resolveBotanicalPalette, rgbToHsl } from "../../core/colors.ts";
+import { normalizeFlowerPreset } from "../../core/presets.ts";
+import { SeededRandom } from "../../core/random.ts";
 import type {
   FlowerGenerator,
   FlowerMap,
@@ -10,22 +9,12 @@ import type {
   FlowerRenderLayer,
   PetalParameters,
   Point,
-} from "./types.ts";
+} from "../../core/types.ts";
+import { calculateTulipCrownRadius } from "./geometry.ts";
 
 const SIZE = 1000;
 
-const TULIP_PRESET: FlowerPreset = {
-  ...flowerPresets.tulip,
-  petalStyle: {
-    ...flowerPresets.tulip.petalStyle,
-    edgeNoise: numberPair(
-      flowerPresets.tulip.petalStyle.edgeNoise,
-      "tulip.petalStyle.edgeNoise",
-    ),
-    curl: numberPair(flowerPresets.tulip.petalStyle.curl, "tulip.petalStyle.curl"),
-    cup: numberPair(flowerPresets.tulip.petalStyle.cup, "tulip.petalStyle.cup"),
-  },
-};
+const TULIP_PRESET: FlowerPreset = normalizeFlowerPreset(rawPreset, "tulip");
 
 export function createTulipMap(
   seed: number,
@@ -36,40 +25,8 @@ export function createTulipMap(
     x: 500 + random.range(-8, 8),
     y: 430 + random.range(-12, 12),
   };
-  const variants = preset.palette.variants;
-  if (!variants?.length) {
-    throw new Error("Tulip preset must define at least one weighted color variant.");
-  }
-  const variant = random.weightedChoice(variants);
-  if (
-    !variant.throatColor ||
-    !variant.spotColor ||
-    !variant.centerCore ||
-    !variant.centerStamen ||
-    !variant.stigmaColor
-  ) {
-    throw new Error(
-      `Tulip color variant "${variant.name}" must define throat, spot, center, stamen, and stigma colors.`,
-    );
-  }
-
-  const brightnessFactor = random.range(0.95, 1.04);
-  const petalBaseColor = adjustHexBrightness(variant.petalBase, brightnessFactor);
-  const petalColor = adjustHexBrightness(variant.petalMain, brightnessFactor);
-  const petalTipColor = adjustHexBrightness(variant.petalTip, brightnessFactor);
-  const petalThroatColor = adjustHexBrightness(
-    variant.throatColor,
-    brightnessFactor,
-  );
-  const petalSpotColor = adjustHexBrightness(variant.spotColor, brightnessFactor);
-  const centerCore = adjustHexBrightness(variant.centerCore, brightnessFactor);
-  const centerStamen = adjustHexBrightness(
-    variant.centerStamen,
-    brightnessFactor,
-  );
-  const stigmaColor = adjustHexBrightness(variant.stigmaColor, brightnessFactor);
-
-  for (const color of [
+  const {
+    variant,
     petalBaseColor,
     petalColor,
     petalTipColor,
@@ -78,9 +35,7 @@ export function createTulipMap(
     centerCore,
     centerStamen,
     stigmaColor,
-  ]) {
-    hexToRgb(color);
-  }
+  } = resolveBotanicalPalette(random, preset, "Tulip");
 
   const [hue, saturation] = rgbToHsl(hexToRgb(petalBaseColor));
   const baseRotation = random.range(-0.18, 0.18);
@@ -376,6 +331,7 @@ export const tulipGenerator: FlowerGenerator = {
     heightOffset: 0.06,
   },
   bouquetCenterScale: 0.72,
+  calculateCrownRadius: calculateTulipCrownRadius,
   createMap: (seed: number) => createTulipMap(seed, TULIP_PRESET),
   render: renderTulip,
   renderLayer: (

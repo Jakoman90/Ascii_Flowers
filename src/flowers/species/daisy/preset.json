@@ -1,0 +1,72 @@
+{
+  "type": "daisy",
+  "description": "Margherite di campo botaniche (Leucanthemum vulgare) con 20 ligule slanciate bianco-grigio chiarissimo su 2 verticilli, bottone centrale convesso giallo-arancio caldo a fillotassi aurea e brattee involucrali",
+  "palette": {
+    "variants": [
+      {
+        "name": "Oxeye Pearl Grey (Bianco Perla e Cuore Arancio)",
+        "weight": 0.42,
+        "petalBase": "#B6BBC2",
+        "petalMain": "#D2D6DC",
+        "petalTip": "#E6E9EE",
+        "throatColor": "#C4BE74",
+        "spotColor": "#9EA4AE",
+        "centerCore": "#DC780A",
+        "centerStamen": "#FFAA24",
+        "stigmaColor": "#B85506",
+        "emissiveIntensity": 0.03
+      },
+      {
+        "name": "Field Silver White (Bianco Argento e Ambra)",
+        "weight": 0.26,
+        "petalBase": "#B4B8B4",
+        "petalMain": "#CFD4D0",
+        "petalTip": "#E3E7E4",
+        "throatColor": "#BFC076",
+        "spotColor": "#9CA29D",
+        "centerCore": "#E3820C",
+        "centerStamen": "#FFB32C",
+        "stigmaColor": "#C05D08",
+        "emissiveIntensity": 0.03
+      },
+      {
+        "name": "Warm Alabaster (Alabastro Chiaro e Mandarino)",
+        "weight": 0.2,
+        "petalBase": "#BEB9AE",
+        "petalMain": "#D7D4CC",
+        "petalTip": "#EAE8E1",
+        "throatColor": "#C9BD6E",
+        "spotColor": "#A6A196",
+        "centerCore": "#D66E08",
+        "centerStamen": "#FFA11E",
+        "stigmaColor": "#B04E05",
+        "emissiveIntensity": 0.03
+      },
+      {
+        "name": "Cool Mist Daisy (Grigio Chiarissimo e Oro Arancio)",
+        "weight": 0.12,
+        "petalBase": "#AEB4BE",
+        "petalMain": "#C9CFD9",
+        "petalTip": "#DFE4EC",
+        "throatColor": "#BDBB72",
+        "spotColor": "#969DA8",
+        "centerCore": "#E07D0A",
+        "centerStamen": "#FFAF28",
+        "stigmaColor": "#BA5806",
+        "emissiveIntensity": 0.03
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 20,
+    "samples": 64,
+    "edgeNoise": [0.014, 0.007],
+    "curl": [0.16, 0.3],
+    "cup": [0.24, 0.4]
+  },
+  "animation": {
+    "rotationSpeed": 0.04,
+    "swayAmplitude": 0.02,
+    "swaySpeed": 0.7
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "type": "tulip",
+  "description": "Tulipani botanici (Tulipa gesneriana) a 6 tepali in due verticilli a coppa-calice, macchia basale a contrasto, fiammatura, ovario trigono e stigma sessile trilobato",
+  "palette": {
+    "variants": [
+      {
+        "name": "Rembrandt Flame (Bianco Avorio e Fiamma Cremisi)",
+        "weight": 0.35,
+        "petalBase": "#C9183D",
+        "petalMain": "#FAF5EB",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#4A246B",
+        "spotColor": "#9E0E2C",
+        "centerCore": "#A8C45E",
+        "centerStamen": "#593268",
+        "stigmaColor": "#E8EFC8",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Saffron Crown (Giallo Zafferano e Cuore Caldo)",
+        "weight": 0.3,
+        "petalBase": "#EB9300",
+        "petalMain": "#FFD329",
+        "petalTip": "#FFF3A1",
+        "throatColor": "#6E3514",
+        "spotColor": "#E05A12",
+        "centerCore": "#9DC250",
+        "centerStamen": "#78481C",
+        "stigmaColor": "#EFEBA8",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Royal Violet (Viola Regale e Gola d'Oro)",
+        "weight": 0.2,
+        "petalBase": "#7D268A",
+        "petalMain": "#B55CC4",
+        "petalTip": "#F0C4F7",
+        "throatColor": "#F2D272",
+        "spotColor": "#9938AD",
+        "centerCore": "#93B854",
+        "centerStamen": "#F5C836",
+        "stigmaColor": "#F2EBD0",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Apricot Parrot (Corallo Rosa e Pesca)",
+        "weight": 0.15,
+        "petalBase": "#E35B74",
+        "petalMain": "#FFA1B0",
+        "petalTip": "#FFEBEE",
+        "throatColor": "#7A2644",
+        "spotColor": "#ED4560",
+        "centerCore": "#A3C462",
+        "centerStamen": "#69385E",
+        "stigmaColor": "#F7E2E8",
+        "emissiveIntensity": 0.08
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 6,
+    "samples": 64,
+    "edgeNoise": [0.018, 0.008],
+    "curl": [0.16, 0.28],
+    "cup": [0.85, 1.05]
+  },
+  "animation": {
+    "rotationSpeed": 0.025,
+    "swayAmplitude": 0.015,
+    "swaySpeed": 0.55
+  }
+}

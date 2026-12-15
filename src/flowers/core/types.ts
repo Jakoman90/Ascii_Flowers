@@ -1,3 +1,20 @@
+import type { Group, Mesh } from "three";
+
+export type FlowerSpeciesId =
+  | "daisy"
+  | "lily"
+  | "poppy"
+  | "sunflower"
+  | "tulip";
+
+export type PetalGeometryProfile = "current" | "site";
+
+export interface TepalLocalPoint {
+  radial: number;
+  height: number;
+  lateral: number;
+}
+
 export interface Point {
   x: number;
   y: number;
@@ -118,6 +135,10 @@ export interface FlowerGenerator {
   render(map: FlowerMap, size?: number): ImageData;
   bouquetProfile?: BouquetSpeciesProfile;
   bouquetCenterScale?: number;
+  calculateCrownRadius?: (
+    petals: readonly PetalParameters[],
+    closure?: number,
+  ) => number;
   renderLayer?: (
     map: FlowerMap,
     layer: FlowerRenderLayer,
@@ -149,4 +170,37 @@ export interface FlowerPreset {
     swayAmplitude: number;
     swaySpeed: number;
   };
+}
+
+export interface FlowerPreviewCamera {
+  distance: number;
+  elevation: number;
+  targetY: number;
+}
+
+export interface Flower3DBuilder {
+  readonly referencePetalLength: number;
+  readonly overrideSingleStemStartY: boolean;
+  getNeckOffset(scale: number): number;
+  createLeaves?: (
+    group: Group,
+    map: FlowerMap,
+    scale: number,
+    isBouquet: boolean,
+  ) => void;
+  createPetals: (
+    head: Group,
+    map: FlowerMap,
+    geometryProfile: PetalGeometryProfile,
+  ) => Mesh[];
+  createCenter: (head: Group, map: FlowerMap, scale: number) => Mesh;
+}
+
+export interface FlowerModule {
+  readonly type: FlowerSpeciesId;
+  readonly label: string;
+  readonly allowedRoles: readonly BouquetFlowerRole[];
+  readonly generator: FlowerGenerator;
+  readonly scene3d: Flower3DBuilder;
+  readonly previewCamera: FlowerPreviewCamera;
 }
