@@ -2,6 +2,7 @@ import { SeededRandom } from "./random.ts";
 import {
   calculateBoxOverlapRatio,
   calculateDominantBottomShell,
+  calculateLilyCrownRadius,
   calculatePetalBounds,
   calculateTulipCrownRadius,
   computeCrownRadius,
@@ -623,6 +624,8 @@ function buildGeneratedFlower(
   }));
   const crownRadius = map.type === "tulip"
     ? calculateTulipCrownRadius(scaledPetals)
+    : map.type === "lily"
+    ? calculateLilyCrownRadius(scaledPetals, closure)
     : computeCrownRadius({ ...map, petals: scaledPetals }, closure);
   const packingRadius = crownRadius * spacingMultiplier * PACKING_TIGHTNESS;
 
