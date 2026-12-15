@@ -100,9 +100,6 @@ function main(): void {
     };
 
     const panel = createBouquetPanel(currentSelection, currentSeed, {
-      onChange: (selection) => {
-        regenerateBouquet(selection, currentSeed);
-      },
       onGenerate: (selection) => {
         regenerateBouquet(selection, currentSeed);
       },

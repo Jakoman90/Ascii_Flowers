@@ -3,6 +3,7 @@ import type { Group, Mesh } from "three";
 export type FlowerSpeciesId =
   | "daisy"
   | "lily"
+  | "peony"
   | "poppy"
   | "sunflower"
   | "tulip";
@@ -29,6 +30,7 @@ export interface PetalParameters {
   tuckBend?: number;
   corollaClosure?: number;
   coneRiseFactor?: number;
+  whorl?: number;
   noiseOffset: number;
   depth: number;
   cup: number;

@@ -3,7 +3,7 @@ import type { BouquetEntry, FlowerGenerator } from "../core/types.ts";
 import { TARGET_BOUQUET_RADIUS } from "./config.ts";
 import { createMixedBouquetGenerator } from "./layout.ts";
 
-export type HeroSpecies = "lily" | "sunflower";
+export type HeroSpecies = "lily" | "peony" | "sunflower";
 export type SecondarySpecies = "poppy" | "tulip";
 export type FillerSpecies = "daisy" | "poppy" | "tulip";
 
@@ -18,7 +18,7 @@ export interface BouquetSelection {
   filler: Record<FillerSpecies, BouquetSpeciesSelection>;
 }
 
-export const HERO_SPECIES: readonly HeroSpecies[] = ["lily", "sunflower"];
+export const HERO_SPECIES: readonly HeroSpecies[] = ["lily", "peony", "sunflower"];
 export const SECONDARY_SPECIES: readonly SecondarySpecies[] = ["poppy", "tulip"];
 export const FILLER_SPECIES: readonly FillerSpecies[] = ["daisy", "poppy", "tulip"];
 
@@ -32,6 +32,7 @@ export const BOUQUET_SELECTION_QUERY_PARAM = "mix";
 
 const HERO_GENERATORS: Record<HeroSpecies, FlowerGenerator> = {
   lily: FLOWER_CATALOG.lily.generator,
+  peony: FLOWER_CATALOG.peony.generator,
   sunflower: FLOWER_CATALOG.sunflower.generator,
 };
 
@@ -49,6 +50,7 @@ const FILLER_GENERATORS: Record<FillerSpecies, FlowerGenerator> = {
 export const DEFAULT_BOUQUET_SELECTION: BouquetSelection = {
   hero: {
     lily: { enabled: true, count: 1 },
+    peony: { enabled: true, count: 1 },
     sunflower: { enabled: true, count: 1 },
   },
   secondary: {
@@ -107,6 +109,7 @@ export function cloneBouquetSelection(selection: BouquetSelection): BouquetSelec
   return {
     hero: {
       lily: { ...selection.hero.lily },
+      peony: { ...selection.hero.peony },
       sunflower: { ...selection.hero.sunflower },
     },
     secondary: {
@@ -125,6 +128,7 @@ export function createEmptyBouquetSelection(): BouquetSelection {
   return {
     hero: {
       lily: { enabled: false, count: 0 },
+      peony: { enabled: false, count: 0 },
       sunflower: { enabled: false, count: 0 },
     },
     secondary: {
@@ -157,6 +161,10 @@ export function sanitizeBouquetSelection(raw: unknown): BouquetSelection {
   return {
     hero: {
       lily: sanitizeHeroItem(heroRaw.lily, DEFAULT_BOUQUET_SELECTION.hero.lily),
+      peony: sanitizeHeroItem(
+        heroRaw.peony,
+        DEFAULT_BOUQUET_SELECTION.hero.peony,
+      ),
       sunflower: sanitizeHeroItem(
         heroRaw.sunflower,
         DEFAULT_BOUQUET_SELECTION.hero.sunflower,
@@ -324,7 +332,10 @@ export function decodeBouquetSelection(encoded: string): BouquetSelection | null
       const value = rawValue?.trim();
       if (!species) continue;
 
-      if (roleKey === "h" && (species === "lily" || species === "sunflower")) {
+      if (
+        roleKey === "h" &&
+        (species === "lily" || species === "peony" || species === "sunflower")
+      ) {
         const parsed = Number.parseInt(value ?? "1", 10);
         const count = Number.isFinite(parsed)
           ? clampInt(parsed, HERO_MIN_COUNT, HERO_MAX_COUNT)

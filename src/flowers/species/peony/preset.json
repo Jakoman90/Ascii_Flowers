@@ -1,0 +1,72 @@
+{
+  "type": "peony",
+  "description": "Peonie erbacee e ibridi Itoh (Albicocca Fiamma Cremisi, Rosa Doppio Sarah Bernhardt, Crema Pesca Corallo e Cremisi Vellutato Red Charm) con 28 petali obovati increspati su 4 verticilli, calice a 5 sepali, corona di stami dorati e 4 carpelli con stigmi cremisi",
+  "palette": {
+    "variants": [
+      {
+        "name": "Itoh Apricot Flare (Albicocca e Fiamma Cremisi)",
+        "weight": 0.3,
+        "petalBase": "#B8293D",
+        "petalMain": "#F5C49B",
+        "petalTip": "#FDF0E2",
+        "throatColor": "#7D1026",
+        "spotColor": "#D96E68",
+        "centerCore": "#5F7A32",
+        "centerStamen": "#F5B81D",
+        "stigmaColor": "#B8143A",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Sarah Bernhardt Pink (Rosa Doppio)",
+        "weight": 0.3,
+        "petalBase": "#C42E73",
+        "petalMain": "#F48EC2",
+        "petalTip": "#FFF3F9",
+        "throatColor": "#8A184C",
+        "spotColor": "#DE5B99",
+        "centerCore": "#6C873E",
+        "centerStamen": "#F5CA42",
+        "stigmaColor": "#C91E5A",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Coral Cream Blush (Crema e Pesca Corallo)",
+        "weight": 0.22,
+        "petalBase": "#E08B7E",
+        "petalMain": "#F7DFCE",
+        "petalTip": "#FFFDF8",
+        "throatColor": "#B54B4A",
+        "spotColor": "#EBA79D",
+        "centerCore": "#5B7A30",
+        "centerStamen": "#E89614",
+        "stigmaColor": "#C4164E",
+        "emissiveIntensity": 0.04
+      },
+      {
+        "name": "Red Charm Crimson (Cremisi Vellutato)",
+        "weight": 0.18,
+        "petalBase": "#8F0A2B",
+        "petalMain": "#D41546",
+        "petalTip": "#FF6B8E",
+        "throatColor": "#4A0416",
+        "spotColor": "#A80E36",
+        "centerCore": "#4F6B28",
+        "centerStamen": "#F2BE29",
+        "stigmaColor": "#FF4D79",
+        "emissiveIntensity": 0.06
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 28,
+    "samples": 64,
+    "edgeNoise": [0.042, 0.026],
+    "curl": [0.55, 0.85],
+    "cup": [0.65, 0.92]
+  },
+  "animation": {
+    "rotationSpeed": 0.018,
+    "swayAmplitude": 0.012,
+    "swaySpeed": 0.46
+  }
+}

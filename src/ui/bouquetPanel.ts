@@ -16,7 +16,7 @@ import {
 import { getSpeciesLabel } from "../flowers/catalog.ts";
 
 export interface BouquetPanelCallbacks {
-  onChange: (selection: BouquetSelection) => void;
+  onChange?: (selection: BouquetSelection) => void;
   onGenerate: (selection: BouquetSelection) => void;
   onNewSeed: (selection: BouquetSelection) => void;
 }
@@ -117,7 +117,7 @@ export function createBouquetPanel(
 
   const emitChange = (): void => {
     syncValidationAndRows();
-    callbacks.onChange(cloneBouquetSelection(state));
+    callbacks.onChange?.(cloneBouquetSelection(state));
   };
 
   // === HERO SECTION ===
