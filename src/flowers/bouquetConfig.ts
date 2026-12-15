@@ -11,7 +11,7 @@ export const CROWN_GAP = 0;
  * A slightly lower factor brings the measured crowns closer and encourages
  * light petal shingling across the 3D dome.
  */
-export const PACKING_TIGHTNESS = 0.70;
+export const PACKING_TIGHTNESS = 0.65;
 /**
  * Target outer packing boundary (centerDistance + packingRadius, layout px) when
  * adaptively filling a mixed bouquet so all outer flowers sit flush on one circle.
@@ -21,8 +21,16 @@ export const TARGET_BOUQUET_RADIUS = 455;
 export const MAX_ADAPTIVE_FLOWERS_PER_ENTRY = 24;
 /** Scale multiplier applied when a non-filler species is assigned the "filler" role. */
 export const FILLER_SCALE_MULTIPLIER = 0.84;
-/** Multi-pass filler scale tiers used to fill both mid-sized and tight perimeter pockets. */
-export const FILLER_SCALE_TIERS: readonly number[] = [0.84, 0.7];
+/** Multi-pass filler scale tiers (role-override fillers, e.g. a poppy used as filler). */
+export const FILLER_SCALE_TIERS: readonly number[] = [0.72, 0.56];
+/** Multi-pass scale tiers for native fillers (e.g. daisy): full size first, then smaller to plug tight pockets. */
+export const NATIVE_FILLER_SCALE_TIERS: readonly number[] = [1, 0.8, 0.64];
+/** Adaptive secondaries stop this far (layout px) inside the target radius, leaving the rim for fillers. */
+export const SECONDARY_RADIUS_INSET = 15;
+/** Adaptive fillers may extend this far (layout px) beyond the target radius to close perimeter gaps. */
+export const FILLER_RADIUS_OUTSET = 20;
+/** Placement bonus (layout px) per tangent contact, so candidates nested in pockets win over open-rim spots. */
+export const POCKET_CONTACT_BONUS = 18;
 /** Vertical offset applied to filler flowers so they nestle slightly below focal/secondary rims. */
 export const FILLER_HEIGHT_OFFSET = -0.05;
 /** Vertical height rise of the dome from perimeter skirt to center (world units). */

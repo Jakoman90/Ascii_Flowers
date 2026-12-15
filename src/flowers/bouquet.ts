@@ -26,8 +26,12 @@ import {
   FLOWER_COUNT,
   MAX_ADAPTIVE_FLOWERS_PER_ENTRY,
   MAX_TUCK_BEND,
+  NATIVE_FILLER_SCALE_TIERS,
   PACKING_TIGHTNESS,
   PETAL_SCALE,
+  POCKET_CONTACT_BONUS,
+  SECONDARY_RADIUS_INSET,
+  FILLER_RADIUS_OUTSET,
   SELECTED_BOUQUET_PRESET,
   STEM_BUNDLE_BASE_RADIUS,
   TARGET_BOUQUET_RADIUS,
@@ -202,6 +206,26 @@ function isValidTangentCandidate(
 }
 
 /**
+ * Number of already-placed flowers a candidate touches (within 3% of the
+ * minimum pair distance). Higher counts mean the candidate nests in a pocket.
+ */
+function countTangentContacts(
+  placed: readonly PlacedFlower[],
+  x: number,
+  y: number,
+  candidatePackingRadius: number,
+): number {
+  let contacts = 0;
+  for (const existing of placed) {
+    const dist = Math.hypot(x - existing.x, y - existing.y);
+    if (dist <= minPairDistance(existing.packingRadius, candidatePackingRadius) * 1.03) {
+      contacts += 1;
+    }
+  }
+  return contacts;
+}
+
+/**
  * Finds the collision-free position tangent to already-placed flowers that
  * sits closest to the bouquet center `(0, 0)`, filling interior pockets first.
  */
@@ -272,7 +296,10 @@ function findBestTangentPosition(
     ) {
       continue;
     }
-    const score = Math.hypot(candidate.x, candidate.y);
+    const score =
+      Math.hypot(candidate.x, candidate.y) -
+      countTangentContacts(placed, candidate.x, candidate.y, candidatePackingRadius) *
+        POCKET_CONTACT_BONUS;
     if (score < bestScore) {
       bestScore = score;
       best = candidate;
@@ -611,6 +638,8 @@ function buildGeneratedFlower(
   const baseScale = profile?.scale ?? PETAL_SCALE;
   const scale = isRoleOverrideFiller
     ? baseScale * (scaleMultiplierOverride ?? FILLER_SCALE_MULTIPLIER)
+    : role === "filler"
+    ? baseScale * (scaleMultiplierOverride ?? 1)
     : baseScale;
   const spacingMultiplier = profile?.spacingMultiplier ?? 1;
   const heightOffset =
@@ -866,7 +895,11 @@ export function createMixedBouquetMap(
           placementRole === "filler" &&
           entry.generator.bouquetProfile?.role !== "filler";
         const scaleTiers: readonly (number | undefined)[] =
-          isAdaptive && isRoleOverrideFiller ? FILLER_SCALE_TIERS : [undefined];
+          isAdaptive && placementRole === "filler"
+            ? isRoleOverrideFiller
+              ? FILLER_SCALE_TIERS
+              : NATIVE_FILLER_SCALE_TIERS
+            : [undefined];
         const maxForEntry = isAdaptive
           ? (entry.maxCount ?? MAX_ADAPTIVE_FLOWERS_PER_ENTRY)
           : entry.count!;
@@ -882,6 +915,11 @@ export function createMixedBouquetMap(
         };
       });
 
+    const roleRadiusLimit =
+      placementRole === "filler"
+        ? targetRadius + FILLER_RADIUS_OUTSET
+        : targetRadius - SECONDARY_RADIUS_INSET;
+
     while (entryStates.some((state) => !state.done)) {
       let madeProgress = false;
       const blockedEntries: typeof entryStates = [];
@@ -894,7 +932,7 @@ export function createMixedBouquetMap(
           generationCounter,
           state.entry.generator,
           tuning,
-          state.entry.role,
+          state.entry.role ?? placementRole,
           state.scaleTiers[state.scaleTierIndex],
         );
         generationCounter += 1;
@@ -906,7 +944,7 @@ export function createMixedBouquetMap(
 
         if (
           state.isAdaptive &&
-          Math.hypot(pos.x, pos.y) + candidate.packingRadius > targetRadius
+          Math.hypot(pos.x, pos.y) + candidate.packingRadius > roleRadiusLimit
         ) {
           blockedEntries.push(state);
           continue;

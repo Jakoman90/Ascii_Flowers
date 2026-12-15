@@ -4,8 +4,11 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
+  Material,
+  Object3D,
   PerspectiveCamera,
   Scene,
+  Texture,
   WebGLRenderer,
 } from "three";
 import type { FlowerMap } from "../flowers/types.ts";
@@ -31,6 +34,7 @@ export class ThreeBouquetRenderer {
   private readonly captureContext: CanvasRenderingContext2D;
   private readonly scene = new Scene();
   private readonly bouquet = new Group();
+  private currentBouquetGroup: Group | null = null;
 
   cameraDistance = 17.5;
   cameraElevation = 0.40;
@@ -73,9 +77,49 @@ export class ThreeBouquetRenderer {
     this.camera = new PerspectiveCamera(38, width / height, 0.1, 100);
     this.updateCamera();
 
-    const sceneBuild = buildBouquetScene(map);
-    this.bouquet.add(sceneBuild.group);
     this.scene.add(this.bouquet);
+    this.setFlowerMap(map);
+  }
+
+  setFlowerMap(map: FlowerMap): void {
+    if (this.currentBouquetGroup) {
+      this.bouquet.remove(this.currentBouquetGroup);
+      this.disposeObject3D(this.currentBouquetGroup);
+      this.currentBouquetGroup = null;
+    }
+
+    const sceneBuild = buildBouquetScene(map);
+    this.currentBouquetGroup = sceneBuild.group;
+    this.bouquet.add(sceneBuild.group);
+  }
+
+  private disposeMaterial(material: Material): void {
+    const record = material as unknown as Record<string, unknown>;
+    for (const value of Object.values(record)) {
+      if (value instanceof Texture) {
+        value.dispose();
+      }
+    }
+    material.dispose();
+  }
+
+  private disposeObject3D(root: Object3D): void {
+    root.traverse((object) => {
+      const disposable = object as Object3D & {
+        geometry?: { dispose: () => void };
+        material?: Material | Material[];
+      };
+      if (disposable.geometry) {
+        disposable.geometry.dispose();
+      }
+      if (Array.isArray(disposable.material)) {
+        for (const material of disposable.material) {
+          this.disposeMaterial(material);
+        }
+      } else if (disposable.material) {
+        this.disposeMaterial(disposable.material);
+      }
+    });
   }
 
   updateCamera(): void {
@@ -161,6 +205,11 @@ export class ThreeBouquetRenderer {
   }
 
   dispose(): void {
+    if (this.currentBouquetGroup) {
+      this.bouquet.remove(this.currentBouquetGroup);
+      this.disposeObject3D(this.currentBouquetGroup);
+      this.currentBouquetGroup = null;
+    }
     this.renderer.dispose();
   }
 }
