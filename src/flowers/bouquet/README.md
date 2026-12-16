@@ -1,4 +1,10 @@
-# Bouquet Layout & Collision Optimization
+# 💐 Bouquet Layout & Collision Optimization
+
+<p>
+  <img src="https://img.shields.io/badge/Packing-Tangent%20Circles-7da884?style=flat-square" alt="Tangent Circle Packing" />
+  <img src="https://img.shields.io/badge/Roll-Gear%20Meshing-c9a7eb?style=flat-square" alt="Gear Meshing" />
+  <img src="https://img.shields.io/badge/Petals-Adaptive%20Cupping-f0b67f?style=flat-square" alt="Adaptive Cupping" />
+</p>
 
 This module (`src/flowers/bouquet/`) handles bouquet selection, adaptive sizing, 2D tangent circle packing, 3D dome projection, and petal-level collision avoidance. Its goal is to arrange heterogeneous flower species into a dense, organic, hand-tied dome without unsightly petal clipping or stem crisscrossing.
 
@@ -28,12 +34,12 @@ Before placing any flower, its actual 3D horizontal footprint is measured rather
 
 Flowers are placed in strict role priority (`hero` → `secondary` → `filler`) inside a target circle of radius `TARGET_BOUQUET_RADIUS = 455` (layout px):
 
-### Phase 1: Hero Flowers
+### 🌹 Phase 1: Hero Flowers
 - Hero entries are generated, shuffled deterministically, and placed first near the origin `(0, 0)`.
 - **Special 2-Hero Case**: Placed symmetrically across `baseAngle` at distances $0.48 \cdot d_{\min}$ and $0.52 \cdot d_{\min}$ with slight height offsets (`+0.04`, `-0.02`) so two focal blooms balance each other cleanly.
 - **1 or 3+ Heroes**: Placed sequentially via `findBestTangentPosition`.
 
-### Phase 2 & 3: Adaptive Secondary & Filler Tiers
+### 🌷 Phase 2 & 3: Adaptive Secondary & Filler Tiers
 - **Secondary** flowers fill up to `targetRadius - SECONDARY_RADIUS_INSET` (`455 - 15 = 440` px), reserving the outer perimeter for fillers.
 - **Filler** flowers fill up to `targetRadius + FILLER_RADIUS_OUTSET` (`455 + 20 = 475` px) to close perimeter gaps.
 - **Multi-Pass Scale Tiers**: When an adaptive filler entry can no longer fit at its current size without exceeding `roleRadiusLimit`, `createMixedBouquetMap` advances it to the next smaller scale tier:
@@ -82,8 +88,11 @@ Flowers are sorted by dominance (highest elevation first, then closest to center
 - Instead of truncating petal length (which stunts the flower), outer-shell petals facing a neighbor increase their **cupping** (`petal.cup`, up to `1.85`) and **curling** (`petal.curl`, up to `1.65`) when `ENABLE_DIRECTIONAL_CUPPING` is active.
 - This contracts the horizontal bounding footprint naturally while preserving full surface area.
 
+> [!TIP]
+> All layout parameters (`PACKING_TIGHTNESS`, `DOME_RISE`, `MAX_OUTWARD_TILT`, `ENABLE_GEAR_MESHING`) are centralized in `config.ts` for rapid tuning.
+
 ---
 
-## 5. Cohesive Stem Bundle Ordering
+## 5. 🌿 Cohesive Stem Bundle Ordering
 
 To prevent stems from crisscrossing underneath the dome, each flower's stem base (`stemBaseX`, `stemBaseZ`) preserves the exact radial angle `atan2(y, x)` (±`0.08` rad jitter) of its bloom, mapped onto concentric rings scaled by `STEM_BUNDLE_BASE_RADIUS = 18` and $\sqrt{N / 17}$ across `radialShell ∈ {0, 1, 2}` (`0`, `0.55`, `1.0`).

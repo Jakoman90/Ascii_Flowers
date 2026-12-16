@@ -1,4 +1,10 @@
-# Procedural Flower Generation & Species Architecture
+# 🌸 Procedural Flower Generation & Species Architecture
+
+<p>
+  <img src="https://img.shields.io/badge/Species-14%20Botanical-7da884?style=flat-square" alt="14 Botanical Species" />
+  <img src="https://img.shields.io/badge/PRNG-32--bit%20LCG-a8a196?style=flat-square" alt="32-bit LCG" />
+  <img src="https://img.shields.io/badge/Textures-256px%20UV%20Canvas-e56b63?style=flat-square" alt="256px UV Canvas" />
+</p>
 
 Every flower in **Ascii Flowers** is generated deterministically from a 32-bit integer seed without static 3D model files (`.glb`/`.obj`). Each species is self-contained under `src/flowers/species/<id>/` and registered in `src/flowers/catalog.ts`.
 
@@ -35,21 +41,21 @@ species/<name>/
 3. **Procedural UV Texture & Multi-Zone Meshes (`scene3d.ts`)**:
    Instead of flat uniform colors, `scene3d.ts` paints a `256 × 256` offscreen `CanvasTexture` per flower using `smoothRange` gradients, midrib keel veins, nectar throats, and seeded organic spots/striations. Petals are arranged into inner/outer whorls, paired with articulated botanical centers (anthers, filaments, pistils, or ray/disc florets) and species-specific stem leaves.
 
-## Species Catalog (14 Species)
+## 🌿 Species Catalog (14 Species)
 
-| ID | English / Italian | Allowed Roles |
-| :--- | :--- | :--- |
-| `lily` | Lily / Giglio | `hero` |
-| `peony` | Peony / Peonia | `hero` |
-| `rose` | Garden rose / Rosa da giardino | `hero` |
-| `sunflower` | Sunflower / Girasole | `hero` |
-| `poppy` | Poppy / Papavero | `secondary`, `filler` |
-| `ranunculus` | Ranunculus / Ranuncolo | `secondary` |
-| `snapdragon` | Snapdragon / Bocca di leone | `secondary` |
-| `tulip` | Tulip / Tulipano | `secondary`, `filler` |
-| `cornflower` | Cornflower / Fiordaliso | `secondary`, `filler` |
-| `craspedia` | Craspedia / Craspedia | `filler` |
-| `daisy` | Daisy / Margherita | `filler` |
-| `eucalyptus` | Eucalyptus / Eucalipto | `filler` |
-| `gypsophila` | Baby's breath / Gipsofila | `filler` |
-| `lavender` | Lavender / Lavanda | `filler` |
+| Species | ID | English / Italian | Allowed Roles |
+| :---: | :--- | :--- | :--- |
+| 🪷 | `lily` | Lily / Giglio | `hero` |
+| 🌸 | `peony` | Peony / Peonia | `hero` |
+| 🌹 | `rose` | Garden rose / Rosa da giardino | `hero` |
+| 🌻 | `sunflower` | Sunflower / Girasole | `hero` |
+| 🌺 | `poppy` | Poppy / Papavero | `secondary`, `filler` |
+| 🏵️ | `ranunculus` | Ranunculus / Ranuncolo | `secondary` |
+| 🪴 | `snapdragon` | Snapdragon / Bocca di leone | `secondary` |
+| 🌷 | `tulip` | Tulip / Tulipano | `secondary`, `filler` |
+| 💠 | `cornflower` | Cornflower / Fiordaliso | `secondary`, `filler` |
+| 🟡 | `craspedia` | Craspedia / Craspedia | `filler` |
+| 🌼 | `daisy` | Daisy / Margherita | `filler` |
+| 🌿 | `eucalyptus` | Eucalyptus / Eucalipto | `filler` |
+| 🤍 | `gypsophila` | Baby's breath / Gipsofila | `filler` |
+| 🪻 | `lavender` | Lavender / Lavanda | `filler` |

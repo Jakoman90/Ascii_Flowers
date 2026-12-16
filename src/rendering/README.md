@@ -1,4 +1,10 @@
-# 3D Scene Assembly, Satin Ribbon & ASCII Rendering
+# 🎨 3D Scene Assembly, Satin Ribbon & ASCII Rendering
+
+<p>
+  <img src="https://img.shields.io/badge/Buffer-1024%C3%97768%20WebGL-990000?style=flat-square" alt="WebGL 1024x768" />
+  <img src="https://img.shields.io/badge/ASCII%20Grid-260%C3%97155-7da884?style=flat-square" alt="ASCII Grid 260x155" />
+  <img src="https://img.shields.io/badge/Ribbon-Procedural%203D%20Bow-c8192a?style=flat-square" alt="Red Satin Ribbon" />
+</p>
 
 The `src/rendering/` directory turns a `FlowerMap` (single flower or mixed bouquet) into an interactive Three.js WebGL scene and rasterizes each frame into colored ASCII art.
 
@@ -14,7 +20,7 @@ The `src/rendering/` directory turns a `FlowerMap` (single flower or mixed bouqu
 
 ---
 
-## Procedural 3D Red Satin Ribbon & Bow (`bouquetRibbon.ts`)
+## 🎀 Procedural 3D Red Satin Ribbon & Bow (`bouquetRibbon.ts`)
 
 When `buildBouquetScene` assembles a bouquet:
 
@@ -30,7 +36,7 @@ When `buildBouquetScene` assembles a bouquet:
 
 ---
 
-## WebGL-to-ASCII Rasterizer (`asciiRenderer.ts`)
+## ⌨️ WebGL-to-ASCII Rasterizer (`asciiRenderer.ts`)
 
 `AsciiRenderer.render(pixelBuffer)` transforms the `1024 × 768` WebGL frame into an `HTMLCanvasElement` of `260` columns × `155` rows (`CELL_WIDTH = 6.4`, `CELL_HEIGHT = 10`, `ROW_ADVANCE = 8.2`):
 
