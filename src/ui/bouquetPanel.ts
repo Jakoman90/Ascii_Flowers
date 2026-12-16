@@ -55,8 +55,12 @@ export function createBouquetPanel(
   callbacks: BouquetPanelCallbacks,
   initialLanguage: Language = "it",
 ): BouquetPanelController {
+  const isMobileViewport = (): boolean =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(max-width: 768px)").matches;
+
   let state = cloneBouquetSelection(initialSelection);
-  let collapsed = false;
+  let collapsed = isMobileViewport();
   let language: Language = initialLanguage;
 
   const panel = document.createElement("aside");
@@ -399,6 +403,9 @@ export function createBouquetPanel(
   generateBtn.addEventListener("click", () => {
     if (!hasSelectedFlowers(state)) return;
     callbacks.onGenerate(cloneBouquetSelection(state));
+    if (isMobileViewport()) {
+      setCollapsed(true);
+    }
   });
 
   newSeedBtn.addEventListener("click", () => {
@@ -520,6 +527,7 @@ export function createBouquetPanel(
     newSeedBtn.disabled = !valid;
   };
 
+  setCollapsed(collapsed);
   syncLanguage();
   syncValidationAndRows();
 

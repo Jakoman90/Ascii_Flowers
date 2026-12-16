@@ -39,6 +39,9 @@ export class ThreeBouquetRenderer {
   cameraDistance = 17.5;
   cameraElevation = 0.40;
   cameraTargetY = 0.7;
+  defaultCameraDistance = 17.5;
+  defaultCameraElevation = 0.40;
+  defaultCameraTargetY = 0.7;
   bouquetRotation = 0;
 
   constructor(map: FlowerMap, width = 1024, height = 768) {
@@ -122,6 +125,19 @@ export class ThreeBouquetRenderer {
     });
   }
 
+  resize(width: number, height: number): void {
+    if (this.canvas.width === width && this.canvas.height === height) {
+      return;
+    }
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.captureCanvas.width = width;
+    this.captureCanvas.height = height;
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+  }
+
   updateCamera(): void {
     const y = this.cameraDistance * Math.sin(this.cameraElevation);
     const z = this.cameraDistance * Math.cos(this.cameraElevation);
@@ -130,32 +146,63 @@ export class ThreeBouquetRenderer {
   }
 
   resetView(): void {
-    this.cameraDistance = 17.5;
-    this.cameraElevation = 0.40;
-    this.cameraTargetY = 0.7;
+    this.cameraDistance = this.defaultCameraDistance;
+    this.cameraElevation = this.defaultCameraElevation;
+    this.cameraTargetY = this.defaultCameraTargetY;
     this.updateCamera();
   }
 
   initControls(domElement: HTMLElement): void {
-    let isDragging = false;
-    let lastX = 0;
-    let lastY = 0;
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let lastPinchDistance: number | null = null;
+
+    const getPinchDistance = (): number | null => {
+      if (activePointers.size < 2) return null;
+      const [first, second] = Array.from(activePointers.values());
+      return Math.hypot(second.x - first.x, second.y - first.y);
+    };
 
     domElement.addEventListener("pointerdown", (event) => {
-      isDragging = true;
-      lastX = event.clientX;
-      lastY = event.clientY;
+      activePointers.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      if (activePointers.size >= 2) {
+        lastPinchDistance = getPinchDistance();
+      } else {
+        lastPinchDistance = null;
+      }
       try {
         domElement.setPointerCapture(event.pointerId);
       } catch {}
     });
 
     domElement.addEventListener("pointermove", (event) => {
-      if (!isDragging) return;
-      const dx = event.clientX - lastX;
-      const dy = event.clientY - lastY;
-      lastX = event.clientX;
-      lastY = event.clientY;
+      const prev = activePointers.get(event.pointerId);
+      if (!prev) return;
+
+      const dx = event.clientX - prev.x;
+      const dy = event.clientY - prev.y;
+      prev.x = event.clientX;
+      prev.y = event.clientY;
+
+      if (activePointers.size >= 2) {
+        const currentPinch = getPinchDistance();
+        if (
+          currentPinch !== null &&
+          lastPinchDistance !== null &&
+          currentPinch > 4
+        ) {
+          const ratio = lastPinchDistance / currentPinch;
+          this.cameraDistance = Math.max(
+            10,
+            Math.min(36, this.cameraDistance * ratio),
+          );
+          this.updateCamera();
+        }
+        lastPinchDistance = currentPinch;
+        return;
+      }
 
       this.bouquetRotation += dx * 0.008;
       this.cameraElevation = Math.max(
@@ -165,17 +212,18 @@ export class ThreeBouquetRenderer {
       this.updateCamera();
     });
 
-    const stopDrag = (event: PointerEvent) => {
-      if (isDragging) {
-        isDragging = false;
-        try {
-          domElement.releasePointerCapture(event.pointerId);
-        } catch {}
+    const stopPointer = (event: PointerEvent) => {
+      activePointers.delete(event.pointerId);
+      if (activePointers.size < 2) {
+        lastPinchDistance = null;
       }
+      try {
+        domElement.releasePointerCapture(event.pointerId);
+      } catch {}
     };
 
-    domElement.addEventListener("pointerup", stopDrag);
-    domElement.addEventListener("pointercancel", stopDrag);
+    domElement.addEventListener("pointerup", stopPointer);
+    domElement.addEventListener("pointercancel", stopPointer);
 
     domElement.addEventListener(
       "wheel",

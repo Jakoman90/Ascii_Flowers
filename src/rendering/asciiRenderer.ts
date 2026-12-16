@@ -11,7 +11,13 @@ export interface AsciiRenderOptions {
   rows?: number;
   cellWidth?: number;
   cellHeight?: number;
+  rowAdvance?: number;
   transparentBackground?: boolean;
+  brightnessBoost?: number;
+  saturationBoost?: number;
+  luminanceGamma?: number;
+  /** Subtle per-cell color fill under each glyph (0 on desktop; helps mobile legibility). */
+  cellFillAlpha?: number;
 }
 
 function brightness(red: number, green: number, blue: number): number {
@@ -20,8 +26,8 @@ function brightness(red: number, green: number, blue: number): number {
   return 0.55 * luma + 0.45 * peak;
 }
 
-function characterForLuminance(value: number): string {
-  const adjusted = Math.max(0, Math.min(1, value)) ** 0.72;
+function characterForLuminance(value: number, gamma: number): string {
+  const adjusted = Math.max(0, Math.min(1, value)) ** gamma;
   const index = Math.min(
     ASCII_SCALE.length - 1,
     Math.floor(adjusted * ASCII_SCALE.length),
@@ -33,10 +39,10 @@ function vividRgb(
   red: number,
   green: number,
   blue: number,
+  saturationBoost: number,
+  brightnessBoost: number,
 ): [number, number, number] {
   const avg = (red + green + blue) / 3;
-  const saturationBoost = 1.38;
-  const brightnessBoost = 1.25;
   return [
     Math.min(255, Math.max(0, Math.round((avg + (red - avg) * saturationBoost) * brightnessBoost))),
     Math.min(255, Math.max(0, Math.round((avg + (green - avg) * saturationBoost) * brightnessBoost))),
@@ -52,36 +58,42 @@ export function renderAscii(
 }
 
 export class AsciiRenderer {
-  private readonly columns: number;
-  private readonly rows: number;
-  private readonly cellWidth: number;
-  private readonly cellHeight: number;
+  private columns: number;
+  private rows: number;
+  private cellWidth: number;
+  private cellHeight: number;
+  private rowAdvance: number;
   private readonly transparentBackground: boolean;
+  private brightnessBoost: number;
+  private saturationBoost: number;
+  private luminanceGamma: number;
+  private cellFillAlpha: number;
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly source: HTMLCanvasElement;
   private readonly sourceContext: CanvasRenderingContext2D;
   private readonly resized: HTMLCanvasElement;
   private readonly resizedContext: CanvasRenderingContext2D;
-  private readonly noise: Float64Array;
+  private noise: Float64Array;
 
   constructor(options: AsciiRenderOptions = {}) {
     this.columns = options.columns ?? DEFAULT_COLUMNS;
     this.rows = options.rows ?? DEFAULT_ROWS;
     this.cellWidth = options.cellWidth ?? CELL_WIDTH;
     this.cellHeight = options.cellHeight ?? CELL_HEIGHT;
+    this.rowAdvance = options.rowAdvance ?? ROW_ADVANCE;
     this.transparentBackground = options.transparentBackground ?? false;
+    this.brightnessBoost = options.brightnessBoost ?? 1.25;
+    this.saturationBoost = options.saturationBoost ?? 1.38;
+    this.luminanceGamma = options.luminanceGamma ?? 0.72;
+    this.cellFillAlpha = options.cellFillAlpha ?? 0;
 
     this.canvas = document.createElement("canvas");
-    this.canvas.width = this.columns * this.cellWidth;
-    this.canvas.height = (this.rows - 1) * ROW_ADVANCE + this.cellHeight;
     const context = this.canvas.getContext("2d");
     if (!context) {
       throw new Error("Unable to create the ASCII canvas context.");
     }
     this.context = context;
-    this.context.font = `bold ${this.cellHeight}px Consolas, monospace`;
-    this.context.textBaseline = "top";
 
     this.source = document.createElement("canvas");
     const sourceContext = this.source.getContext("2d");
@@ -91,8 +103,6 @@ export class AsciiRenderer {
     this.sourceContext = sourceContext;
 
     this.resized = document.createElement("canvas");
-    this.resized.width = this.columns;
-    this.resized.height = this.rows;
     const resizedContext = this.resized.getContext("2d", {
       willReadFrequently: true,
     });
@@ -100,6 +110,49 @@ export class AsciiRenderer {
       throw new Error("Unable to create the sampling canvas context.");
     }
     this.resizedContext = resizedContext;
+
+    this.noise = new Float64Array(0);
+    this.applyGridDimensions();
+  }
+
+  reconfigure(options: AsciiRenderOptions): void {
+    const nextColumns = options.columns ?? DEFAULT_COLUMNS;
+    const nextRows = options.rows ?? DEFAULT_ROWS;
+    const nextCellWidth = options.cellWidth ?? CELL_WIDTH;
+    const nextCellHeight = options.cellHeight ?? CELL_HEIGHT;
+    const nextRowAdvance = options.rowAdvance ?? ROW_ADVANCE;
+    this.brightnessBoost = options.brightnessBoost ?? 1.25;
+    this.saturationBoost = options.saturationBoost ?? 1.38;
+    this.luminanceGamma = options.luminanceGamma ?? 0.72;
+    this.cellFillAlpha = options.cellFillAlpha ?? 0;
+
+    const dimsChanged =
+      nextColumns !== this.columns ||
+      nextRows !== this.rows ||
+      nextCellWidth !== this.cellWidth ||
+      nextCellHeight !== this.cellHeight ||
+      nextRowAdvance !== this.rowAdvance;
+
+    if (dimsChanged) {
+      this.columns = nextColumns;
+      this.rows = nextRows;
+      this.cellWidth = nextCellWidth;
+      this.cellHeight = nextCellHeight;
+      this.rowAdvance = nextRowAdvance;
+      this.applyGridDimensions();
+    }
+  }
+
+  private applyGridDimensions(): void {
+    this.canvas.width = Math.round(this.columns * this.cellWidth);
+    this.canvas.height = Math.round(
+      (this.rows - 1) * this.rowAdvance + this.cellHeight,
+    );
+    this.context.font = `bold ${this.cellHeight}px Consolas, monospace`;
+    this.context.textBaseline = "top";
+
+    this.resized.width = this.columns;
+    this.resized.height = this.rows;
     this.resizedContext.imageSmoothingEnabled = false;
 
     this.noise = new Float64Array(this.columns * this.rows);
@@ -156,14 +209,28 @@ export class AsciiRenderer {
 
         const character = characterForLuminance(
           brightness(red, green, blue) + this.noise[row * this.columns + column],
+          this.luminanceGamma,
         );
-        const [vividR, vividG, vividB] = vividRgb(red, green, blue);
+        const [vividR, vividG, vividB] = vividRgb(
+          red,
+          green,
+          blue,
+          this.saturationBoost,
+          this.brightnessBoost,
+        );
+        const cellX = column * this.cellWidth;
+        const cellY = row * this.rowAdvance;
+        if (this.cellFillAlpha > 0) {
+          this.context.fillStyle = `rgba(${vividR}, ${vividG}, ${vividB}, ${this.cellFillAlpha})`;
+          this.context.fillRect(
+            cellX,
+            cellY,
+            this.cellWidth + 0.5,
+            this.rowAdvance + 0.5,
+          );
+        }
         this.context.fillStyle = `rgb(${vividR} ${vividG} ${vividB})`;
-        this.context.fillText(
-          character,
-          column * this.cellWidth,
-          row * ROW_ADVANCE,
-        );
+        this.context.fillText(character, cellX, cellY);
       }
     }
 

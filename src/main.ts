@@ -143,10 +143,89 @@ function main(): void {
     }
   }
 
+  const MOBILE_BREAKPOINT_PX = 768;
+  type ViewportMode = "desktop" | "mobile-portrait" | "mobile-landscape";
+
+  const getViewportMode = (): ViewportMode => {
+    if (window.innerWidth > MOBILE_BREAKPOINT_PX) {
+      return "desktop";
+    }
+    return window.innerHeight >= window.innerWidth
+      ? "mobile-portrait"
+      : "mobile-landscape";
+  };
+
+  let currentViewportMode: ViewportMode | null = null;
+  const applyViewportRenderingProfile = (): void => {
+    const nextMode = getViewportMode();
+    if (nextMode === currentViewportMode) return;
+    currentViewportMode = nextMode;
+
+    if (nextMode === "desktop") {
+      // Exact desktop rendering defaults (unchanged)
+      threeRenderer.resize(1024, 768);
+      if (!previewModule) {
+        threeRenderer.defaultCameraDistance = 17.5;
+        threeRenderer.defaultCameraElevation = 0.4;
+        threeRenderer.defaultCameraTargetY = 0.7;
+        threeRenderer.resetView();
+      }
+      asciiRenderer.reconfigure({
+        columns: 260,
+        rows: 155,
+        brightnessBoost: 1.25,
+        saturationBoost: 1.38,
+        luminanceGamma: 0.72,
+        cellFillAlpha: 0,
+      });
+    } else if (nextMode === "mobile-portrait") {
+      // Portrait 4:5 framing + higher-legibility bright ASCII grid for mobile
+      threeRenderer.resize(768, 960);
+      if (!previewModule) {
+        threeRenderer.defaultCameraDistance = 22.5;
+        threeRenderer.defaultCameraElevation = 0.38;
+        threeRenderer.defaultCameraTargetY = 0.5;
+        threeRenderer.resetView();
+      }
+      asciiRenderer.reconfigure({
+        columns: 122,
+        rows: 118,
+        brightnessBoost: 1.25,
+        saturationBoost: 1.38,
+        luminanceGamma: 0.72,
+        cellFillAlpha: 0,
+      });
+    } else {
+      // Mobile landscape: 4:3 framing with original shading & colors
+      threeRenderer.resize(960, 720);
+      if (!previewModule) {
+        threeRenderer.defaultCameraDistance = 18.0;
+        threeRenderer.defaultCameraElevation = 0.4;
+        threeRenderer.defaultCameraTargetY = 0.7;
+        threeRenderer.resetView();
+      }
+      asciiRenderer.reconfigure({
+        columns: 150,
+        rows: 90,
+        brightnessBoost: 1.25,
+        saturationBoost: 1.38,
+        luminanceGamma: 0.72,
+        cellFillAlpha: 0,
+      });
+    }
+  };
+
+  applyViewportRenderingProfile();
+
   const layout = (): void => {
+    applyViewportRenderingProfile();
+    if (displayCanvas.width === 0 || displayCanvas.height === 0) return;
+    const isMobile = window.innerWidth <= MOBILE_BREAKPOINT_PX;
+    const widthMargin = isMobile ? 1.0 : 0.98;
+    const heightMargin = isMobile ? 0.94 : 0.96;
     const fitScale = Math.min(
-      (window.innerWidth * 0.98) / displayCanvas.width,
-      (window.innerHeight * 0.96) / displayCanvas.height,
+      (window.innerWidth * widthMargin) / displayCanvas.width,
+      (window.innerHeight * heightMargin) / displayCanvas.height,
     );
     displayCanvas.style.width = `${displayCanvas.width * fitScale}px`;
     displayCanvas.style.height = `${displayCanvas.height * fitScale}px`;
