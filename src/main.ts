@@ -164,6 +164,7 @@ function main(): void {
     if (nextMode === "desktop") {
       // Exact desktop rendering defaults (unchanged)
       threeRenderer.resize(1024, 768);
+      threeRenderer.setMobileLighting(false);
       if (!previewModule) {
         threeRenderer.defaultCameraDistance = 17.5;
         threeRenderer.defaultCameraElevation = 0.4;
@@ -176,40 +177,45 @@ function main(): void {
         brightnessBoost: 1.25,
         saturationBoost: 1.38,
         luminanceGamma: 0.72,
+        contrast: 1,
         cellFillAlpha: 0,
       });
     } else if (nextMode === "mobile-portrait") {
-      // Portrait 4:5 framing + higher-legibility bright ASCII grid for mobile
+      // Portrait 4:5 framing + higher Retina ASCII density + sculptural petal contrast
       threeRenderer.resize(768, 960);
+      threeRenderer.setMobileLighting(true);
       if (!previewModule) {
-        threeRenderer.defaultCameraDistance = 22.5;
+        threeRenderer.defaultCameraDistance = 19.8;
         threeRenderer.defaultCameraElevation = 0.38;
         threeRenderer.defaultCameraTargetY = 0.5;
         threeRenderer.resetView();
       }
       asciiRenderer.reconfigure({
-        columns: 122,
-        rows: 118,
-        brightnessBoost: 1.42,
-        saturationBoost: 1.42,
+        columns: 176,
+        rows: 168,
+        brightnessBoost: 1.3,
+        saturationBoost: 1.4,
         luminanceGamma: 0.72,
+        contrast: 1.22,
         cellFillAlpha: 0,
       });
     } else {
-      // Mobile landscape: 4:3 framing with original shading & colors
+      // Mobile landscape: 4:3 framing + higher density + sculptural petal contrast
       threeRenderer.resize(960, 720);
+      threeRenderer.setMobileLighting(true);
       if (!previewModule) {
-        threeRenderer.defaultCameraDistance = 18.0;
+        threeRenderer.defaultCameraDistance = 17.0;
         threeRenderer.defaultCameraElevation = 0.4;
         threeRenderer.defaultCameraTargetY = 0.7;
         threeRenderer.resetView();
       }
       asciiRenderer.reconfigure({
-        columns: 150,
-        rows: 90,
-        brightnessBoost: 1.4,
-        saturationBoost: 1.4,
+        columns: 196,
+        rows: 118,
+        brightnessBoost: 1.28,
+        saturationBoost: 1.38,
         luminanceGamma: 0.72,
+        contrast: 1.18,
         cellFillAlpha: 0,
       });
     }

@@ -34,6 +34,8 @@ export class ThreeBouquetRenderer {
   private readonly captureContext: CanvasRenderingContext2D;
   private readonly scene = new Scene();
   private readonly bouquet = new Group();
+  private readonly ambientLight: AmbientLight;
+  private readonly keyLight: DirectionalLight;
   private currentBouquetGroup: Group | null = null;
 
   cameraDistance = 17.5;
@@ -67,10 +69,11 @@ export class ThreeBouquetRenderer {
 
     this.scene.background = new Color("#000000");
     this.scene.add(new HemisphereLight(0xfff5ea, 0x2a1828, 0.9));
-    this.scene.add(new AmbientLight(0xffffff, 0.45));
-    const keyLight = new DirectionalLight(0xffffff, 2.4);
-    keyLight.position.set(-4, 12, 14);
-    this.scene.add(keyLight);
+    this.ambientLight = new AmbientLight(0xffffff, 0.45);
+    this.scene.add(this.ambientLight);
+    this.keyLight = new DirectionalLight(0xffffff, 2.4);
+    this.keyLight.position.set(-4, 12, 14);
+    this.scene.add(this.keyLight);
     const fillLight = new DirectionalLight(0xffeedd, 1.0);
     fillLight.position.set(8, 8, -10);
     this.scene.add(fillLight);
@@ -123,6 +126,12 @@ export class ThreeBouquetRenderer {
         this.disposeMaterial(disposable.material);
       }
     });
+  }
+
+  setMobileLighting(isMobile: boolean): void {
+    // Deeper directional contrast on mobile keeps white petal creases distinct
+    this.ambientLight.intensity = isMobile ? 0.28 : 0.45;
+    this.keyLight.intensity = isMobile ? 2.75 : 2.4;
   }
 
   resize(width: number, height: number): void {

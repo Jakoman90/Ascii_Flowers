@@ -16,6 +16,8 @@ export interface AsciiRenderOptions {
   brightnessBoost?: number;
   saturationBoost?: number;
   luminanceGamma?: number;
+  /** Luminance contrast multiplier around 0.5 (1 = unchanged desktop default). */
+  contrast?: number;
   /** Subtle per-cell color fill under each glyph (0 on desktop; helps mobile legibility). */
   cellFillAlpha?: number;
 }
@@ -26,8 +28,17 @@ function brightness(red: number, green: number, blue: number): number {
   return 0.55 * luma + 0.45 * peak;
 }
 
-function characterForLuminance(value: number, gamma: number): string {
-  const adjusted = Math.max(0, Math.min(1, value)) ** gamma;
+function characterForLuminance(
+  value: number,
+  gamma: number,
+  contrast: number,
+): string {
+  const clamped = Math.max(0, Math.min(1, value));
+  const contrasted =
+    contrast === 1
+      ? clamped
+      : Math.max(0, Math.min(1, (clamped - 0.5) * contrast + 0.5));
+  const adjusted = contrasted ** gamma;
   const index = Math.min(
     ASCII_SCALE.length - 1,
     Math.floor(adjusted * ASCII_SCALE.length),
@@ -67,6 +78,7 @@ export class AsciiRenderer {
   private brightnessBoost: number;
   private saturationBoost: number;
   private luminanceGamma: number;
+  private contrast: number;
   private cellFillAlpha: number;
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
@@ -86,6 +98,7 @@ export class AsciiRenderer {
     this.brightnessBoost = options.brightnessBoost ?? 1.25;
     this.saturationBoost = options.saturationBoost ?? 1.38;
     this.luminanceGamma = options.luminanceGamma ?? 0.72;
+    this.contrast = options.contrast ?? 1;
     this.cellFillAlpha = options.cellFillAlpha ?? 0;
 
     this.canvas = document.createElement("canvas");
@@ -124,6 +137,7 @@ export class AsciiRenderer {
     this.brightnessBoost = options.brightnessBoost ?? 1.25;
     this.saturationBoost = options.saturationBoost ?? 1.38;
     this.luminanceGamma = options.luminanceGamma ?? 0.72;
+    this.contrast = options.contrast ?? 1;
     this.cellFillAlpha = options.cellFillAlpha ?? 0;
 
     const dimsChanged =
@@ -210,6 +224,7 @@ export class AsciiRenderer {
         const character = characterForLuminance(
           brightness(red, green, blue) + this.noise[row * this.columns + column],
           this.luminanceGamma,
+          this.contrast,
         );
         const [vividR, vividG, vividB] = vividRgb(
           red,
