@@ -1,0 +1,85 @@
+{
+  "type": "ranunculus",
+  "description": "Ranuncoli asiatici (Ranunculus asiaticus flore pleno) a fiore doppio globoso (Giallo Oro Tecolote, Fucsia Magenta Clooney, Rosa Pesca Pastello Hanoi, Bianco Crema Cuore Verde e Arancio Mandarino) con 82 petali obovati setosi su 10 verticilli concentrici a coppa sferica, calice a 5 sepali reflessi, bottone carpellare verde conico e anello scuro di micro-stami",
+  "palette": {
+    "variants": [
+      {
+        "name": "Tecolote Golden Yellow (Giallo Oro Solare)",
+        "weight": 0.26,
+        "petalBase": "#E38B00",
+        "petalMain": "#FFC000",
+        "petalTip": "#FFE866",
+        "throatColor": "#944700",
+        "spotColor": "#CC7000",
+        "centerCore": "#668C22",
+        "centerStamen": "#2C3316",
+        "stigmaColor": "#A4C93E",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Clooney Magenta Rose (Fucsia Magenta)",
+        "weight": 0.24,
+        "petalBase": "#990A4F",
+        "petalMain": "#CF1B70",
+        "petalTip": "#FF99CE",
+        "throatColor": "#4D0429",
+        "spotColor": "#7A0840",
+        "centerCore": "#5D8F24",
+        "centerStamen": "#1D2B14",
+        "stigmaColor": "#96C744",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Hanoi Blush Peach (Rosa Pesca Pastello)",
+        "weight": 0.22,
+        "petalBase": "#D9667E",
+        "petalMain": "#FF9EB5",
+        "petalTip": "#FFD9DC",
+        "throatColor": "#8C2C46",
+        "spotColor": "#C45470",
+        "centerCore": "#749430",
+        "centerStamen": "#2E2622",
+        "stigmaColor": "#FFD2A8",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Hanoi Ivory Green-Eye (Bianco Crema Cuore Verde)",
+        "weight": 0.16,
+        "petalBase": "#C8D68D",
+        "petalMain": "#F4F3E6",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#7C9942",
+        "spotColor": "#B8C785",
+        "centerCore": "#6FA329",
+        "centerStamen": "#2D4219",
+        "stigmaColor": "#A8DB4B",
+        "emissiveIntensity": 0.04
+      },
+      {
+        "name": "Tecolote Tangerine Flame (Arancio Mandarino)",
+        "weight": 0.12,
+        "petalBase": "#BD3400",
+        "petalMain": "#FF6E08",
+        "petalTip": "#FFC975",
+        "throatColor": "#691600",
+        "spotColor": "#A62B00",
+        "centerCore": "#5E8220",
+        "centerStamen": "#2B1E14",
+        "stigmaColor": "#96BD3C",
+        "emissiveIntensity": 0.05
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 82,
+    "samples": 64,
+    "edgeNoise": [0.022, 0.014],
+    "curl": [0.35, 0.62],
+    "cup": [0.76, 0.96]
+  },
+  "animation": {
+    "rotationSpeed": 0.02,
+    "swayAmplitude": 0.013,
+    "swaySpeed": 0.5
+  }
+}

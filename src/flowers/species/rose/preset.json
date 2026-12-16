@@ -1,0 +1,72 @@
+{
+  "type": "rose",
+  "description": "Rosa da giardino inglese (Rosa x hybrida) Hero a rosetta profondamente coppata su 7 verticilli spirali (45 petali), cuore a vortice compatto, ipanzio e 5 sepali riflessi",
+  "palette": {
+    "variants": [
+      {
+        "name": "Boscobel Coral (Rosa Corallo e Cuore Salmone)",
+        "weight": 0.3,
+        "petalBase": "#FF5E7E",
+        "petalMain": "#F586B6",
+        "petalTip": "#FFC9E2",
+        "throatColor": "#E03A6E",
+        "spotColor": "#F04A7A",
+        "centerCore": "#4A7832",
+        "centerStamen": "#FFE066",
+        "stigmaColor": "#FFA38F",
+        "emissiveIntensity": 0.09
+      },
+      {
+        "name": "Princess Peach-Pink (Rosa Pastello e Cuore Pesca)",
+        "weight": 0.28,
+        "petalBase": "#FF8066",
+        "petalMain": "#FA9BC8",
+        "petalTip": "#FFE0F0",
+        "throatColor": "#FF5C58",
+        "spotColor": "#FF9478",
+        "centerCore": "#4E7D36",
+        "centerStamen": "#FFE673",
+        "stigmaColor": "#FFC294",
+        "emissiveIntensity": 0.09
+      },
+      {
+        "name": "Porcelain Blush (Rosa Porcellana Chiaro)",
+        "weight": 0.22,
+        "petalBase": "#EB9EC9",
+        "petalMain": "#FAD2E7",
+        "petalTip": "#FFF2F9",
+        "throatColor": "#D674AC",
+        "spotColor": "#F2B0D5",
+        "centerCore": "#54803C",
+        "centerStamen": "#FFE88A",
+        "stigmaColor": "#F7CFE4",
+        "emissiveIntensity": 0.08
+      },
+      {
+        "name": "Royal Fuchsia (Fucsia Intenso e Ciliegia)",
+        "weight": 0.2,
+        "petalBase": "#CF176E",
+        "petalMain": "#F23890",
+        "petalTip": "#FF94CC",
+        "throatColor": "#940B4B",
+        "spotColor": "#E3247E",
+        "centerCore": "#46702E",
+        "centerStamen": "#FFDE5C",
+        "stigmaColor": "#F78EC2",
+        "emissiveIntensity": 0.09
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 45,
+    "samples": 64,
+    "edgeNoise": [0.018, 0.009],
+    "curl": [0.5, 0.74],
+    "cup": [0.76, 0.96]
+  },
+  "animation": {
+    "rotationSpeed": 0.022,
+    "swayAmplitude": 0.013,
+    "swaySpeed": 0.5
+  }
+}

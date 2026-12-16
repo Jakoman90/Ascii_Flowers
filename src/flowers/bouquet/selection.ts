@@ -3,8 +3,8 @@ import type { BouquetEntry, FlowerGenerator } from "../core/types.ts";
 import { TARGET_BOUQUET_RADIUS } from "./config.ts";
 import { createMixedBouquetGenerator } from "./layout.ts";
 
-export type HeroSpecies = "lily" | "peony" | "sunflower";
-export type SecondarySpecies = "poppy" | "snapdragon" | "tulip";
+export type HeroSpecies = "lily" | "peony" | "rose" | "sunflower";
+export type SecondarySpecies = "poppy" | "ranunculus" | "snapdragon" | "tulip";
 export type FillerSpecies = "craspedia" | "daisy" | "lavender" | "poppy" | "tulip";
 
 export interface BouquetSpeciesSelection {
@@ -18,8 +18,8 @@ export interface BouquetSelection {
   filler: Record<FillerSpecies, BouquetSpeciesSelection>;
 }
 
-export const HERO_SPECIES: readonly HeroSpecies[] = ["lily", "peony", "sunflower"];
-export const SECONDARY_SPECIES: readonly SecondarySpecies[] = ["poppy", "snapdragon", "tulip"];
+export const HERO_SPECIES: readonly HeroSpecies[] = ["lily", "peony", "rose", "sunflower"];
+export const SECONDARY_SPECIES: readonly SecondarySpecies[] = ["poppy", "ranunculus", "snapdragon", "tulip"];
 export const FILLER_SPECIES: readonly FillerSpecies[] = ["craspedia", "daisy", "lavender", "poppy", "tulip"];
 
 export const HERO_MIN_COUNT = 0;
@@ -33,11 +33,13 @@ export const BOUQUET_SELECTION_QUERY_PARAM = "mix";
 const HERO_GENERATORS: Record<HeroSpecies, FlowerGenerator> = {
   lily: FLOWER_CATALOG.lily.generator,
   peony: FLOWER_CATALOG.peony.generator,
+  rose: FLOWER_CATALOG.rose.generator,
   sunflower: FLOWER_CATALOG.sunflower.generator,
 };
 
 const SECONDARY_GENERATORS: Record<SecondarySpecies, FlowerGenerator> = {
   poppy: FLOWER_CATALOG.poppy.generator,
+  ranunculus: FLOWER_CATALOG.ranunculus.generator,
   snapdragon: FLOWER_CATALOG.snapdragon.generator,
   tulip: FLOWER_CATALOG.tulip.generator,
 };
@@ -54,10 +56,12 @@ export const DEFAULT_BOUQUET_SELECTION: BouquetSelection = {
   hero: {
     lily: { enabled: true, count: 1 },
     peony: { enabled: true, count: 1 },
+    rose: { enabled: true, count: 1 },
     sunflower: { enabled: true, count: 1 },
   },
   secondary: {
     poppy: { enabled: true },
+    ranunculus: { enabled: true },
     snapdragon: { enabled: true },
     tulip: { enabled: true },
   },
@@ -116,10 +120,12 @@ export function cloneBouquetSelection(selection: BouquetSelection): BouquetSelec
     hero: {
       lily: { ...selection.hero.lily },
       peony: { ...selection.hero.peony },
+      rose: { ...selection.hero.rose },
       sunflower: { ...selection.hero.sunflower },
     },
     secondary: {
       poppy: { ...selection.secondary.poppy },
+      ranunculus: { ...selection.secondary.ranunculus },
       snapdragon: { ...selection.secondary.snapdragon },
       tulip: { ...selection.secondary.tulip },
     },
@@ -138,10 +144,12 @@ export function createEmptyBouquetSelection(): BouquetSelection {
     hero: {
       lily: { enabled: false, count: 0 },
       peony: { enabled: false, count: 0 },
+      rose: { enabled: false, count: 0 },
       sunflower: { enabled: false, count: 0 },
     },
     secondary: {
       poppy: { enabled: false },
+      ranunculus: { enabled: false },
       snapdragon: { enabled: false },
       tulip: { enabled: false },
     },
@@ -177,6 +185,10 @@ export function sanitizeBouquetSelection(raw: unknown): BouquetSelection {
         heroRaw.peony,
         DEFAULT_BOUQUET_SELECTION.hero.peony,
       ),
+      rose: sanitizeHeroItem(
+        heroRaw.rose,
+        DEFAULT_BOUQUET_SELECTION.hero.rose,
+      ),
       sunflower: sanitizeHeroItem(
         heroRaw.sunflower,
         DEFAULT_BOUQUET_SELECTION.hero.sunflower,
@@ -186,6 +198,10 @@ export function sanitizeBouquetSelection(raw: unknown): BouquetSelection {
       poppy: sanitizeAdaptiveItem(
         secondaryRaw.poppy,
         DEFAULT_BOUQUET_SELECTION.secondary.poppy,
+      ),
+      ranunculus: sanitizeAdaptiveItem(
+        secondaryRaw.ranunculus,
+        DEFAULT_BOUQUET_SELECTION.secondary.ranunculus,
       ),
       snapdragon: sanitizeAdaptiveItem(
         secondaryRaw.snapdragon,
@@ -358,7 +374,10 @@ export function decodeBouquetSelection(encoded: string): BouquetSelection | null
 
       if (
         roleKey === "h" &&
-        (species === "lily" || species === "peony" || species === "sunflower")
+        (species === "lily" ||
+          species === "peony" ||
+          species === "rose" ||
+          species === "sunflower")
       ) {
         const parsed = Number.parseInt(value ?? "1", 10);
         const count = Number.isFinite(parsed)
@@ -370,7 +389,10 @@ export function decodeBouquetSelection(encoded: string): BouquetSelection | null
         };
       } else if (
         roleKey === "s" &&
-        (species === "poppy" || species === "snapdragon" || species === "tulip")
+        (species === "poppy" ||
+          species === "ranunculus" ||
+          species === "snapdragon" ||
+          species === "tulip")
       ) {
         if (!value || value === "auto") {
           result.secondary[species] = { enabled: true };

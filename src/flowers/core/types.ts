@@ -7,6 +7,8 @@ export type FlowerSpeciesId =
   | "lily"
   | "peony"
   | "poppy"
+  | "ranunculus"
+  | "rose"
   | "snapdragon"
   | "sunflower"
   | "tulip";

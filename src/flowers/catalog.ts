@@ -8,6 +8,8 @@ import { lavenderModule } from "./species/lavender/index.ts";
 import { lilyModule } from "./species/lily/index.ts";
 import { peonyModule } from "./species/peony/index.ts";
 import { poppyModule } from "./species/poppy/index.ts";
+import { ranunculusModule } from "./species/ranunculus/index.ts";
+import { roseModule } from "./species/rose/index.ts";
 import { snapdragonModule } from "./species/snapdragon/index.ts";
 import { sunflowerModule } from "./species/sunflower/index.ts";
 import { tulipModule } from "./species/tulip/index.ts";
@@ -15,8 +17,10 @@ import { tulipModule } from "./species/tulip/index.ts";
 export const FLOWER_MODULES: readonly FlowerModule[] = [
   lilyModule,
   peonyModule,
+  roseModule,
   sunflowerModule,
   poppyModule,
+  ranunculusModule,
   snapdragonModule,
   tulipModule,
   daisyModule,
@@ -31,6 +35,8 @@ export const FLOWER_CATALOG: Record<FlowerSpeciesId, FlowerModule> = {
   lily: lilyModule,
   peony: peonyModule,
   poppy: poppyModule,
+  ranunculus: ranunculusModule,
+  rose: roseModule,
   snapdragon: snapdragonModule,
   sunflower: sunflowerModule,
   tulip: tulipModule,
