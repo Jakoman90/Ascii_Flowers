@@ -20,6 +20,7 @@ import type {
   PetalGeometryProfile,
   Point,
 } from "../flowers/core/types.ts";
+import { createBouquetRibbon } from "./bouquetRibbon.ts";
 import {
   BOUQUET_BASE_HEIGHT,
   BOUQUET_CENTER_X,
@@ -57,6 +58,79 @@ function computeHeadOutwardTilt(
   return { radialX, radialZ, radialDistance, outwardTilt };
 }
 
+function createBouquetStemCurve(
+  map: FlowerMap,
+  builder: Flower3DBuilder | undefined,
+  speciesScale: number,
+): THREECurve {
+  const { radialX, radialZ, radialDistance, outwardTilt } =
+    computeHeadOutwardTilt(map, true);
+  const dirX = radialDistance > 1 ? radialX / radialDistance : 0;
+  const dirZ = radialDistance > 1 ? radialZ / radialDistance : 0;
+  const headX = radialX * WORLD_SCALE;
+  const headY = 0.8 + (map.sceneOffset?.y ?? 0);
+  const headZ = radialZ * WORLD_SCALE;
+
+  // Attach along the tilted underside axis (-Y of the rotated head)
+  const neckOffset = builder ? builder.getNeckOffset(speciesScale) : 0.28;
+  const start = new Vector3(
+    headX - dirX * Math.sin(outwardTilt) * neckOffset,
+    headY - Math.cos(outwardTilt) * neckOffset,
+    headZ - dirZ * Math.sin(outwardTilt) * neckOffset,
+  );
+  const baseX =
+    ((map.sceneOffset?.stemBaseX ?? BOUQUET_CENTER_X) - BOUQUET_CENTER_X) *
+    WORLD_SCALE;
+  const baseZ =
+    ((map.sceneOffset?.stemBaseZ ?? BOUQUET_CENTER_Y) - BOUQUET_CENTER_Y) *
+    WORLD_SCALE;
+  const ySpan = start.y - BOUQUET_BASE_HEIGHT;
+
+  // Gather swiftly from the tilted corolla underside into a narrow hand-tied stem column
+  const control1 = new Vector3(
+    headX * 0.18 + baseX * 0.82,
+    start.y - ySpan * 0.32,
+    headZ * 0.18 + baseZ * 0.82,
+  );
+  const control2 = new Vector3(
+    baseX * STEM_WAIST_RATIO,
+    start.y - ySpan * 0.68,
+    baseZ * STEM_WAIST_RATIO,
+  );
+  const end = new Vector3(baseX, BOUQUET_BASE_HEIGHT, baseZ);
+  return new THREECurve(start, control1, control2, end);
+}
+
+function measureBundleRadiusAtY(flowers: readonly FlowerMap[], targetY: number): number {
+  let maxRadius = 0.22;
+  const samples = 24;
+  for (const flower of flowers) {
+    const builder = getFlowerModule(flower.type)?.scene3d;
+    const avgPetal =
+      flower.petals.reduce((sum, petal) => sum + petal.length, 0) /
+      Math.max(1, flower.petals.length);
+    const speciesScale = avgPetal / (builder?.referencePetalLength ?? 230);
+    const curve = createBouquetStemCurve(flower, builder, speciesScale);
+    const tubeRadius = flower.stem.width * WORLD_SCALE * 0.34;
+    const zOffset = flower.sceneOffset?.z ?? 0;
+
+    let closestDistY = Number.POSITIVE_INFINITY;
+    let radialAtClosest = 0;
+    for (let i = 0; i <= samples; i += 1) {
+      const pt = curve.getPoint(i / samples);
+      const distY = Math.abs(pt.y - targetY);
+      if (distY < closestDistY) {
+        closestDistY = distY;
+        radialAtClosest = Math.hypot(pt.x, pt.z + zOffset) + tubeRadius;
+      }
+    }
+    if (radialAtClosest > maxRadius) {
+      maxRadius = radialAtClosest;
+    }
+  }
+  return maxRadius;
+}
+
 function createStem(
   map: FlowerMap,
   isBouquet: boolean,
@@ -66,42 +140,7 @@ function createStem(
   const { stem } = map;
   let curve: THREECurve;
   if (isBouquet) {
-    const { radialX, radialZ, radialDistance, outwardTilt } =
-      computeHeadOutwardTilt(map, true);
-    const dirX = radialDistance > 1 ? radialX / radialDistance : 0;
-    const dirZ = radialDistance > 1 ? radialZ / radialDistance : 0;
-    const headX = radialX * WORLD_SCALE;
-    const headY = 0.8 + (map.sceneOffset?.y ?? 0);
-    const headZ = radialZ * WORLD_SCALE;
-
-    // Attach along the tilted underside axis (-Y of the rotated head)
-    const neckOffset = builder ? builder.getNeckOffset(speciesScale) : 0.28;
-    const start = new Vector3(
-      headX - dirX * Math.sin(outwardTilt) * neckOffset,
-      headY - Math.cos(outwardTilt) * neckOffset,
-      headZ - dirZ * Math.sin(outwardTilt) * neckOffset,
-    );
-    const baseX =
-      ((map.sceneOffset?.stemBaseX ?? BOUQUET_CENTER_X) - BOUQUET_CENTER_X) *
-      WORLD_SCALE;
-    const baseZ =
-      ((map.sceneOffset?.stemBaseZ ?? BOUQUET_CENTER_Y) - BOUQUET_CENTER_Y) *
-      WORLD_SCALE;
-    const ySpan = start.y - BOUQUET_BASE_HEIGHT;
-
-    // Gather swiftly from the tilted corolla underside into a narrow hand-tied stem column
-    const control1 = new Vector3(
-      headX * 0.18 + baseX * 0.82,
-      start.y - ySpan * 0.32,
-      headZ * 0.18 + baseZ * 0.82,
-    );
-    const control2 = new Vector3(
-      baseX * STEM_WAIST_RATIO,
-      start.y - ySpan * 0.68,
-      baseZ * STEM_WAIST_RATIO,
-    );
-    const end = new Vector3(baseX, BOUQUET_BASE_HEIGHT, baseZ);
-    curve = new THREECurve(start, control1, control2, end);
+    curve = createBouquetStemCurve(map, builder, speciesScale);
   } else {
     const point = (value: Point) => worldPoint(value, map.depth * 0.08);
     const startPoint = point(stem.start);
@@ -232,7 +271,8 @@ export function buildBouquetScene(
   const records: FlowerSceneRecord[] = [];
   const isBouquet = Boolean(map.bouquet);
 
-  for (const [flowerIndex, flower] of (map.bouquet ?? [map]).entries()) {
+  const flowers = map.bouquet ?? [map];
+  for (const [flowerIndex, flower] of flowers.entries()) {
     group.add(
       createFlower(
         flower,
@@ -242,6 +282,12 @@ export function buildBouquetScene(
         geometryProfile,
       ),
     );
+  }
+
+  if (isBouquet && flowers.length > 0) {
+    const waistY = BOUQUET_BASE_HEIGHT + 1.55;
+    const bundleRadius = measureBundleRadiusAtY(flowers, waistY);
+    group.add(createBouquetRibbon({ waistY, bundleRadius }));
   }
 
   group.updateMatrixWorld(true);

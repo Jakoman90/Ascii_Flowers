@@ -13,7 +13,13 @@ import {
   type HeroSpecies,
   type SecondarySpecies,
 } from "../flowers/bouquet/selection.ts";
-import { getSpeciesLabel } from "../flowers/catalog.ts";
+import { getSpeciesSprite } from "../flowers/catalog.ts";
+import type { FlowerSpeciesId } from "../flowers/core/types.ts";
+import {
+  getLocalizedSpeciesLabel,
+  getMessages,
+  type Language,
+} from "./i18n.ts";
 
 export interface BouquetPanelCallbacks {
   onChange?: (selection: BouquetSelection) => void;
@@ -25,6 +31,7 @@ export interface BouquetPanelController {
   element: HTMLElement;
   setSeed: (seed: number) => void;
   setSelection: (selection: BouquetSelection) => void;
+  setLanguage: (language: Language) => void;
   destroy: () => void;
 }
 
@@ -39,17 +46,21 @@ const ISOLATED_EVENTS = [
   "touchmove",
 ] as const;
 
+const CHEVRON_ICON = `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 6.5L8 10L11.5 6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const SHUFFLE_ICON = `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 5H5C6.2 5 7 5.6 7.8 6.8L8.6 8.2C9.4 9.4 10.2 10 11.4 10H13.5M13.5 10L11.5 8M13.5 10L11.5 12M2.5 11H5C6 11 6.7 10.6 7.3 9.8M13.5 5H11.4C10.4 5 9.7 5.4 9.1 6.2M13.5 5L11.5 3M13.5 5L11.5 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 export function createBouquetPanel(
   initialSelection: BouquetSelection,
   initialSeed: number,
   callbacks: BouquetPanelCallbacks,
+  initialLanguage: Language = "it",
 ): BouquetPanelController {
   let state = cloneBouquetSelection(initialSelection);
   let collapsed = false;
+  let language: Language = initialLanguage;
 
   const panel = document.createElement("aside");
   panel.className = "bouquet-panel";
-  panel.setAttribute("aria-label", "Controlli composizione bouquet");
 
   const stopEvent = (event: Event): void => {
     event.stopPropagation();
@@ -58,61 +69,129 @@ export function createBouquetPanel(
     panel.addEventListener(eventName, stopEvent);
   }
 
-  // Header
-  const header = document.createElement("div");
+  // === HEADER ===
+  const header = document.createElement("header");
   header.className = "bouquet-panel__header";
 
-  const title = document.createElement("span");
+  const headerMeta = document.createElement("div");
+  headerMeta.className = "bouquet-panel__header-meta";
+
+  const title = document.createElement("h2");
   title.className = "bouquet-panel__title";
-  title.textContent = "COMPOSIZIONE BOUQUET";
+
+  const activeSummary = document.createElement("span");
+  activeSummary.className = "bouquet-panel__summary";
+
+  headerMeta.append(title, activeSummary);
 
   const toggleCollapseBtn = document.createElement("button");
   toggleCollapseBtn.type = "button";
   toggleCollapseBtn.className = "bouquet-panel__collapse-btn";
   toggleCollapseBtn.setAttribute("aria-expanded", "true");
-  toggleCollapseBtn.title = "Chiudi pannello";
-  toggleCollapseBtn.textContent = "Chiudi [−]";
+  toggleCollapseBtn.innerHTML = CHEVRON_ICON;
 
-  header.append(title, toggleCollapseBtn);
+  header.append(headerMeta, toggleCollapseBtn);
   panel.appendChild(header);
 
-  // Body
+  // === SCROLLABLE BODY ===
   const body = document.createElement("div");
   body.className = "bouquet-panel__body";
   panel.appendChild(body);
 
-  // Controls map for syncing state -> DOM
+  // Controls map for syncing state & language -> DOM
   const heroControls = new Map<
     HeroSpecies,
-    { checkbox: HTMLInputElement; select: HTMLSelectElement; row: HTMLDivElement }
+    {
+      checkbox: HTMLInputElement;
+      select: HTMLSelectElement;
+      row: HTMLDivElement;
+      nameSpan: HTMLSpanElement;
+    }
   >();
   const secondaryControls = new Map<
     SecondarySpecies,
-    { checkbox: HTMLInputElement; select: HTMLSelectElement; row: HTMLDivElement }
+    {
+      checkbox: HTMLInputElement;
+      select: HTMLSelectElement;
+      row: HTMLDivElement;
+      nameSpan: HTMLSpanElement;
+      autoOption: HTMLOptionElement;
+    }
   >();
   const fillerControls = new Map<
     FillerSpecies,
-    { checkbox: HTMLInputElement; select: HTMLSelectElement; row: HTMLDivElement }
+    {
+      checkbox: HTMLInputElement;
+      select: HTMLSelectElement;
+      row: HTMLDivElement;
+      nameSpan: HTMLSpanElement;
+      autoOption: HTMLOptionElement;
+    }
   >();
 
-  const buildSection = (heading: string, subtitle: string): HTMLElement => {
+  const buildSection = (): {
+    section: HTMLElement;
+    headingEl: HTMLHeadingElement;
+    countLabel: HTMLSpanElement;
+    list: HTMLDivElement;
+  } => {
     const section = document.createElement("section");
     section.className = "bouquet-panel__section";
 
     const sectionHeader = document.createElement("div");
     sectionHeader.className = "bouquet-panel__section-header";
 
-    const h3 = document.createElement("h3");
-    h3.className = "bouquet-panel__section-title";
-    h3.textContent = heading;
+    const headingEl = document.createElement("h3");
+    headingEl.className = "bouquet-panel__section-title";
 
-    const note = document.createElement("span");
-    note.className = "bouquet-panel__section-note";
-    note.textContent = subtitle;
+    const countLabel = document.createElement("span");
+    countLabel.className = "bouquet-panel__section-count";
 
-    sectionHeader.append(h3, note);
-    section.appendChild(sectionHeader);
-    return section;
+    sectionHeader.append(headingEl, countLabel);
+
+    const list = document.createElement("div");
+    list.className = "bouquet-panel__list";
+
+    section.append(sectionHeader, list);
+    return { section, headingEl, countLabel, list };
+  };
+
+  const buildFlowerToggle = (
+    species: FlowerSpeciesId,
+    role: "hero" | "secondary" | "filler",
+  ): {
+    label: HTMLLabelElement;
+    checkbox: HTMLInputElement;
+    nameSpan: HTMLSpanElement;
+  } => {
+    const label = document.createElement("label");
+    label.className = "bouquet-panel__toggle";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "bouquet-panel__checkbox";
+    checkbox.dataset.role = role;
+    checkbox.dataset.species = species;
+
+    const spriteBox = document.createElement("span");
+    spriteBox.className = "bouquet-panel__sprite-box";
+
+    const spriteImg = document.createElement("img");
+    spriteImg.className = "bouquet-panel__sprite";
+    spriteImg.src = getSpeciesSprite(species);
+    spriteImg.alt = "";
+    spriteImg.width = 32;
+    spriteImg.height = 32;
+    spriteImg.loading = "lazy";
+    spriteImg.decoding = "async";
+    spriteImg.draggable = false;
+    spriteBox.appendChild(spriteImg);
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "bouquet-panel__name";
+
+    label.append(checkbox, spriteBox, nameSpan);
+    return { label, checkbox, nameSpan };
   };
 
   const emitChange = (): void => {
@@ -121,28 +200,15 @@ export function createBouquetPanel(
   };
 
   // === HERO SECTION ===
-  const heroSection = buildSection("Hero", "0–4 fiori");
+  const hero = buildSection();
   for (const species of HERO_SPECIES) {
     const row = document.createElement("div");
     row.className = "bouquet-panel__row";
 
-    const label = document.createElement("label");
-    label.className = "bouquet-panel__toggle";
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.dataset.role = "hero";
-    checkbox.dataset.species = species;
-
-    const speciesLabel = getSpeciesLabel(species);
-    const nameSpan = document.createElement("span");
-    nameSpan.textContent = speciesLabel;
-
-    label.append(checkbox, nameSpan);
+    const { label, checkbox, nameSpan } = buildFlowerToggle(species, "hero");
 
     const select = document.createElement("select");
     select.className = "bouquet-panel__select";
-    select.setAttribute("aria-label", `Numero di ${speciesLabel} (Hero)`);
     select.dataset.role = "hero";
     select.dataset.species = species;
 
@@ -176,20 +242,21 @@ export function createBouquetPanel(
     });
 
     row.append(label, select);
-    heroSection.appendChild(row);
-    heroControls.set(species, { checkbox, select, row });
+    hero.list.appendChild(row);
+    heroControls.set(species, { checkbox, select, row, nameSpan });
   }
-  body.appendChild(heroSection);
+  body.appendChild(hero.section);
 
   // Helper for Secondary / Filler sections
-  const buildAdaptiveSelect = (ariaLabel: string): HTMLSelectElement => {
+  const buildAdaptiveSelect = (): {
+    select: HTMLSelectElement;
+    autoOption: HTMLOptionElement;
+  } => {
     const select = document.createElement("select");
     select.className = "bouquet-panel__select";
-    select.setAttribute("aria-label", ariaLabel);
 
     const autoOption = document.createElement("option");
     autoOption.value = "auto";
-    autoOption.textContent = "Auto";
     select.appendChild(autoOption);
 
     for (
@@ -203,32 +270,21 @@ export function createBouquetPanel(
       select.appendChild(option);
     }
 
-    return select;
+    return { select, autoOption };
   };
 
   // === SECONDARY SECTION ===
-  const secondarySection = buildSection("Secondary", "Auto o 1–12");
+  const secondary = buildSection();
   for (const species of SECONDARY_SPECIES) {
     const row = document.createElement("div");
     row.className = "bouquet-panel__row";
 
-    const label = document.createElement("label");
-    label.className = "bouquet-panel__toggle";
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.dataset.role = "secondary";
-    checkbox.dataset.species = species;
-
-    const speciesLabel = getSpeciesLabel(species);
-    const nameSpan = document.createElement("span");
-    nameSpan.textContent = speciesLabel;
-
-    label.append(checkbox, nameSpan);
-
-    const select = buildAdaptiveSelect(
-      `Modalità conteggio ${speciesLabel} (Secondary)`,
+    const { label, checkbox, nameSpan } = buildFlowerToggle(
+      species,
+      "secondary",
     );
+
+    const { select, autoOption } = buildAdaptiveSelect();
     select.dataset.role = "secondary";
     select.dataset.species = species;
 
@@ -252,34 +308,26 @@ export function createBouquetPanel(
     });
 
     row.append(label, select);
-    secondarySection.appendChild(row);
-    secondaryControls.set(species, { checkbox, select, row });
+    secondary.list.appendChild(row);
+    secondaryControls.set(species, {
+      checkbox,
+      select,
+      row,
+      nameSpan,
+      autoOption,
+    });
   }
-  body.appendChild(secondarySection);
+  body.appendChild(secondary.section);
 
   // === FILLER SECTION ===
-  const fillerSection = buildSection("Filler", "Auto o 1–12");
+  const filler = buildSection();
   for (const species of FILLER_SPECIES) {
     const row = document.createElement("div");
     row.className = "bouquet-panel__row";
 
-    const label = document.createElement("label");
-    label.className = "bouquet-panel__toggle";
+    const { label, checkbox, nameSpan } = buildFlowerToggle(species, "filler");
 
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.dataset.role = "filler";
-    checkbox.dataset.species = species;
-
-    const speciesLabel = getSpeciesLabel(species);
-    const nameSpan = document.createElement("span");
-    nameSpan.textContent = speciesLabel;
-
-    label.append(checkbox, nameSpan);
-
-    const select = buildAdaptiveSelect(
-      `Modalità conteggio ${speciesLabel} (Filler)`,
-    );
+    const { select, autoOption } = buildAdaptiveSelect();
     select.dataset.role = "filler";
     select.dataset.species = species;
 
@@ -303,20 +351,25 @@ export function createBouquetPanel(
     });
 
     row.append(label, select);
-    fillerSection.appendChild(row);
-    fillerControls.set(species, { checkbox, select, row });
+    filler.list.appendChild(row);
+    fillerControls.set(species, {
+      checkbox,
+      select,
+      row,
+      nameSpan,
+      autoOption,
+    });
   }
-  body.appendChild(fillerSection);
+  body.appendChild(filler.section);
 
   // === VALIDATION MESSAGE ===
   const warningEl = document.createElement("div");
   warningEl.className = "bouquet-panel__warning";
   warningEl.setAttribute("role", "alert");
-  warningEl.textContent = "Seleziona almeno un fiore per generare il bouquet.";
-  body.appendChild(warningEl);
+  panel.appendChild(warningEl);
 
   // === FOOTER: SEED + ACTIONS ===
-  const footer = document.createElement("div");
+  const footer = document.createElement("footer");
   footer.className = "bouquet-panel__footer";
 
   const seedRow = document.createElement("div");
@@ -324,7 +377,6 @@ export function createBouquetPanel(
 
   const seedLabel = document.createElement("span");
   seedLabel.className = "bouquet-panel__seed-label";
-  seedLabel.textContent = "Seed";
 
   const seedValue = document.createElement("code");
   seedValue.className = "bouquet-panel__seed-value";
@@ -338,12 +390,11 @@ export function createBouquetPanel(
   const generateBtn = document.createElement("button");
   generateBtn.type = "button";
   generateBtn.className = "bouquet-panel__btn bouquet-panel__btn--primary";
-  generateBtn.textContent = "Genera bouquet";
 
   const newSeedBtn = document.createElement("button");
   newSeedBtn.type = "button";
-  newSeedBtn.className = "bouquet-panel__btn";
-  newSeedBtn.textContent = "Nuovo seed";
+  newSeedBtn.className = "bouquet-panel__btn bouquet-panel__btn--icon";
+  newSeedBtn.innerHTML = SHUFFLE_ICON;
 
   generateBtn.addEventListener("click", () => {
     if (!hasSelectedFlowers(state)) return;
@@ -357,19 +408,25 @@ export function createBouquetPanel(
 
   actions.append(generateBtn, newSeedBtn);
   footer.append(seedRow, actions);
-  body.appendChild(footer);
+  panel.appendChild(footer);
 
-  // Collapse / expand toggle (clicking header or button)
+  const syncCollapseLabel = (): void => {
+    const msg = getMessages(language);
+    const labelText = collapsed ? msg.expandPanel : msg.collapsePanel;
+    toggleCollapseBtn.setAttribute("aria-label", labelText);
+    toggleCollapseBtn.title = labelText;
+  };
+
+  // Collapse / expand toggle
   const setCollapsed = (nextCollapsed: boolean): void => {
     collapsed = nextCollapsed;
     panel.classList.toggle("bouquet-panel--collapsed", collapsed);
     toggleCollapseBtn.setAttribute("aria-expanded", String(!collapsed));
-    toggleCollapseBtn.title = collapsed ? "Apri pannello" : "Chiudi pannello";
-    toggleCollapseBtn.textContent = collapsed ? "Apri [+]" : "Chiudi [−]";
+    syncCollapseLabel();
   };
 
   header.addEventListener("click", (event) => {
-    if (event.target === toggleCollapseBtn) return;
+    if (toggleCollapseBtn.contains(event.target as Node)) return;
     setCollapsed(!collapsed);
   });
 
@@ -377,28 +434,85 @@ export function createBouquetPanel(
     setCollapsed(!collapsed);
   });
 
+  const syncLanguage = (): void => {
+    const msg = getMessages(language);
+    panel.setAttribute("aria-label", msg.panelAriaLabel);
+    title.textContent = msg.title;
+    hero.headingEl.textContent = msg.sectionPrimary;
+    secondary.headingEl.textContent = msg.sectionSecondary;
+    filler.headingEl.textContent = msg.sectionFiller;
+    warningEl.textContent = msg.emptyWarning;
+    seedLabel.textContent = msg.seedLabel;
+    generateBtn.textContent = msg.generateButton;
+    newSeedBtn.title = msg.newSeedTitle;
+    newSeedBtn.setAttribute("aria-label", msg.newSeedAria);
+    syncCollapseLabel();
+
+    for (const [species, ctrl] of heroControls) {
+      const label = getLocalizedSpeciesLabel(species, language);
+      ctrl.nameSpan.textContent = label;
+      ctrl.nameSpan.title = label;
+      ctrl.select.setAttribute("aria-label", msg.formatHeroQuantityAria(label));
+    }
+
+    for (const [species, ctrl] of secondaryControls) {
+      const label = getLocalizedSpeciesLabel(species, language);
+      ctrl.nameSpan.textContent = label;
+      ctrl.nameSpan.title = label;
+      ctrl.autoOption.textContent = msg.autoOption;
+      ctrl.select.setAttribute(
+        "aria-label",
+        msg.formatRoleQuantityAria(label, msg.sectionSecondary),
+      );
+    }
+
+    for (const [species, ctrl] of fillerControls) {
+      const label = getLocalizedSpeciesLabel(species, language);
+      ctrl.nameSpan.textContent = label;
+      ctrl.nameSpan.title = label;
+      ctrl.autoOption.textContent = msg.autoOption;
+      ctrl.select.setAttribute(
+        "aria-label",
+        msg.formatRoleQuantityAria(label, msg.sectionFiller),
+      );
+    }
+  };
+
   const syncValidationAndRows = (): void => {
+    let heroActive = 0;
     for (const [species, ctrl] of heroControls) {
       const item = state.hero[species];
       const active = item.enabled && (item.count ?? 0) >= 1;
+      if (active) heroActive += 1;
       ctrl.checkbox.checked = active;
       ctrl.select.value = String(active ? (item.count ?? 1) : 0);
       ctrl.row.classList.toggle("bouquet-panel__row--disabled", !active);
     }
 
+    let secondaryActive = 0;
     for (const [species, ctrl] of secondaryControls) {
       const item = state.secondary[species];
+      if (item.enabled) secondaryActive += 1;
       ctrl.checkbox.checked = item.enabled;
       ctrl.select.value = item.count === undefined ? "auto" : String(item.count);
       ctrl.row.classList.toggle("bouquet-panel__row--disabled", !item.enabled);
     }
 
+    let fillerActive = 0;
     for (const [species, ctrl] of fillerControls) {
       const item = state.filler[species];
+      if (item.enabled) fillerActive += 1;
       ctrl.checkbox.checked = item.enabled;
       ctrl.select.value = item.count === undefined ? "auto" : String(item.count);
       ctrl.row.classList.toggle("bouquet-panel__row--disabled", !item.enabled);
     }
+
+    const totalActive = heroActive + secondaryActive + fillerActive;
+    hero.countLabel.textContent = `${heroActive}/${HERO_SPECIES.length}`;
+    secondary.countLabel.textContent = `${secondaryActive}/${SECONDARY_SPECIES.length}`;
+    filler.countLabel.textContent = `${fillerActive}/${FILLER_SPECIES.length}`;
+    activeSummary.textContent =
+      getMessages(language).formatSpeciesCount(totalActive);
 
     const valid = hasSelectedFlowers(state);
     warningEl.hidden = valid;
@@ -406,6 +520,7 @@ export function createBouquetPanel(
     newSeedBtn.disabled = !valid;
   };
 
+  syncLanguage();
   syncValidationAndRows();
 
   return {
@@ -415,6 +530,11 @@ export function createBouquetPanel(
     },
     setSelection: (next: BouquetSelection) => {
       state = cloneBouquetSelection(next);
+      syncValidationAndRows();
+    },
+    setLanguage: (next: Language) => {
+      language = next;
+      syncLanguage();
       syncValidationAndRows();
     },
     destroy: () => {

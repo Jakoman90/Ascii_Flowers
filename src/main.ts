@@ -13,6 +13,12 @@ import { SeededRandom } from "./flowers/core/random.ts";
 import { AsciiRenderer } from "./rendering/asciiRenderer.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
 import { createBouquetPanel } from "./ui/bouquetPanel.ts";
+import {
+  createLanguageToggle,
+  loadPersistedLanguage,
+  saveLanguage,
+  type Language,
+} from "./ui/i18n.ts";
 import "./styles/style.css";
 
 const root = document.querySelector<HTMLDivElement>("#app");
@@ -83,7 +89,11 @@ function main(): void {
   threeRenderer.initControls(appRoot);
 
   let panelElement: HTMLElement | null = null;
+  let langToggleElement: HTMLElement | null = null;
   if (!isSingleFlowerPreview) {
+    let currentLanguage: Language = loadPersistedLanguage();
+    document.documentElement.lang = currentLanguage;
+
     const regenerateBouquet = (
       selection: BouquetSelection,
       seed: number,
@@ -99,18 +109,32 @@ function main(): void {
       threeRenderer.setFlowerMap(nextMap);
     };
 
-    const panel = createBouquetPanel(currentSelection, currentSeed, {
-      onGenerate: (selection) => {
-        regenerateBouquet(selection, currentSeed);
+    const panel = createBouquetPanel(
+      currentSelection,
+      currentSeed,
+      {
+        onGenerate: (selection) => {
+          regenerateBouquet(selection, currentSeed);
+        },
+        onNewSeed: (selection) => {
+          const nextSeed = createRandomSeed();
+          panel.setSeed(nextSeed);
+          regenerateBouquet(selection, nextSeed);
+        },
       },
-      onNewSeed: (selection) => {
-        const nextSeed = createRandomSeed();
-        panel.setSeed(nextSeed);
-        regenerateBouquet(selection, nextSeed);
-      },
-    });
+      currentLanguage,
+    );
     panelElement = panel.element;
     appRoot.appendChild(panel.element);
+
+    const langToggle = createLanguageToggle(currentLanguage, (nextLang) => {
+      currentLanguage = nextLang;
+      saveLanguage(nextLang);
+      document.documentElement.lang = nextLang;
+      panel.setLanguage(nextLang);
+    });
+    langToggleElement = langToggle.element;
+    appRoot.appendChild(langToggle.element);
 
     // Ensure registry and URL reflect the initial loaded bouquet state
     applyBouquetSelectionToRegistry(currentSelection);
@@ -130,7 +154,11 @@ function main(): void {
 
   window.addEventListener("resize", layout);
   window.addEventListener("dblclick", (event) => {
-    if (panelElement && event.target instanceof Node && panelElement.contains(event.target)) {
+    if (
+      event.target instanceof Node &&
+      ((panelElement && panelElement.contains(event.target)) ||
+        (langToggleElement && langToggleElement.contains(event.target)))
+    ) {
       return;
     }
     threeRenderer.resetView();

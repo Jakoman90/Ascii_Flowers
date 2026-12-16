@@ -1,74 +1,136 @@
 # Ascii Flowers
 
-Generatore procedurale di fiori 3D colorati per il browser, costruito con
-TypeScript, Vite e Three.js. La scena 3D viene renderizzata in WebGL e
-convertita in ASCII come passaggio finale, così la geometria, la luce e le
-occlusioni restano naturali prima della stilizzazione.
+A procedural 3D botanical bouquet generator that renders interactive WebGL flower arrangements and rasterizes them in real time into colored ASCII art in the browser.
 
-## Installazione
+Built with **TypeScript**, **Three.js**, and **Vite**, the application models every petal, stamen, leaf, stem, and satin ribbon in 3D space first—preserving natural lighting, perspective, and occlusion—before downsampling each frame into a `260 × 155` character grid.
 
-Dalla cartella del progetto:
+## Table of Contents
 
-```powershell
-npm.cmd install
-```
+- [Features](#features)
+- [Architecture & Pipeline](#architecture--pipeline)
+- [Documentation Map](#documentation-map)
+- [Getting Started](#getting-started)
+- [Controls & URL Parameters](#controls--url-parameters)
+- [Project Structure](#project-structure)
 
-## Sviluppo
+## Features
 
-Avvia il server Vite:
+- **14 Procedural Botanical Species**: Lily, Peony, Garden Rose, Sunflower, Poppy, Ranunculus, Snapdragon, Tulip, Cornflower, Craspedia, Daisy, Lavender, Eucalyptus, and Baby's Breath (`gypsophila`).
+- **Deterministic Seeded Generation**: Every flower's petal layout, color variant, micro-brightness, and spatial arrangement is driven by a 32-bit LCG PRNG (`SeededRandom`), making any bouquet reproducible via its `seed`.
+- **Collision-Free Bouquet Packing**: Multi-phase circle-tangent packing, 3D dome curvature, graph-colored vertical stagger, gear-meshing roll optimization, and adaptive petal cupping prevent unnatural flower intersections.
+- **Hand-Tied 3D Satin Ribbon & Bow**: A procedurally swept red satin ribbon wraps the gathered stem waist—automatically measured from the active stems—complete with a central knot, twin sculpted loops, and dovetail-notched tails.
+- **Real-Time WebGL-to-ASCII Engine**: Renders the 3D scene offscreen at `1024 × 768` and converts it to vivid colored ASCII glyphs (`.:-=+*#%@`) with subtle deterministic dithering.
+- **Interactive Composition Panel & i18n**: Filter species by role (`Primary` / `Secondary` / `Fillers`), set exact counts or `Auto` fill, preview species with pixel-art sprites, and switch live between **Italian (`IT`)** and **English (`ENG`)**.
+- **Fully Self-Hosted Assets**: Typography (`Instrument Sans` and `IBM Plex Mono` `.woff2`) and species sprites are bundled locally with zero external network dependencies.
 
-```powershell
-npm.cmd run dev
-```
+## Architecture & Pipeline
 
-La pagina mostra il bouquet misto. La composizione può essere modificata in
-`src/flowers/registry.ts`; il parametro `seed` rende riproducibile una variante:
-
-```text
-/?seed=48291
-```
-
-La preview standalone del tulipano è disponibile con `flower=tulip`; senza il
-parametro, la generazione del bouquet include anche i tulipani:
+The application follows a decoupled four-stage pipeline from deterministic seed to colored ASCII output:
 
 ```text
-/?flower=tulip&seed=48291
+Seed + BouquetSelection
+  │
+  ▼
+1. Procedural Flower Generators (src/flowers/species/*)
+   └─► Produces 2D/3D FlowerMap (petals, stem, 8-role botanical palette)
+  │
+  ▼
+2. Bouquet Layout & Optimization (src/flowers/bouquet/layout.ts)
+   └─► Tangent circle packing, 3D dome height, gear-meshing roll, petal cupping
+  │
+  ▼
+3. Three.js Scene & WebGL Renderer (src/rendering/threeBouquet*.ts)
+   └─► Builds procedural petal/center/leaf meshes, stems, and 3D red ribbon/bow
+  │
+  ▼
+4. ASCII Rasterizer (src/rendering/asciiRenderer.ts)
+   └─► Samples 1024×768 ImageData into 260×155 vivid colored ASCII glyphs
 ```
 
-Il bouquet usa girasoli come fiori principali, tulipani come fiori secondari e
-papaveri sia secondari sia di riempimento. Le varianti colore e i relativi pesi
-sono definiti in `src/flowers/flower-presets.json`; ogni tulipano riceve inoltre
-una micro-variazione cromatica deterministica legata al seed.
+## Documentation Map
 
-## Build
+Detailed technical documentation is organized alongside each subsystem:
 
-La build di produzione esegue prima il controllo TypeScript:
+| Document | Scope |
+| :--- | :--- |
+| **[Bouquet Layout & Packing Math](src/flowers/bouquet/README.md)** | Circle-tangent packing, two-circle intersection math, pocket scoring, 3D dome curvature, gear-meshing roll optimization, adaptive petal cupping, and stem bundling. |
+| **[Procedural Flowers & Species](src/flowers/README.md)** | `FlowerModule` contract, `SeededRandom` LCG, 8-role botanical palettes, UV petal textures, multi-zone 3D petal geometry, and catalog of all 14 species. |
+| **[3D Rendering, Ribbon & ASCII Pipeline](src/rendering/README.md)** | `ThreeBouquetScene`, `ThreeBouquetRenderer`, procedural 3D satin ribbon & bow (`bouquetRibbon.ts`), and the `AsciiRenderer` luminance/color conversion math. |
+| **[UI Panel, Sprites & Localization](src/ui/README.md)** | Interactive composition panel, URL/storage persistence, pixel-art species sprites, self-hosted fonts, and `IT`/`ENG` i18n architecture. |
 
-```powershell
-npm.cmd run build
+## Getting Started
+
+### Prerequisites
+
+- Node.js (v18+ recommended)
+- npm
+
+### Installation
+
+```bash
+npm install
 ```
 
-## Struttura
+*(On Windows PowerShell if script execution policy restricts `npm`, use `npm.cmd`.)*
 
-La pipeline condivisa è:
+### Development Server
+
+```bash
+npm run dev
+```
+
+### Production Build
+
+Runs TypeScript type-checking (`tsc --noEmit`) followed by the Vite production bundle (`vite build`):
+
+```bash
+npm run build
+```
+
+## Controls & URL Parameters
+
+### Interactive Controls
+
+- **Drag**: Orbit horizontally (`bouquetRotation`) and tilt elevation (`cameraElevation`).
+- **Scroll Wheel**: Zoom camera distance (`10` to `36` world units).
+- **Double-Click**: Reset camera view to the default framing.
+- **Left Panel**: Toggle individual species, adjust quantities (`0–4` for Primary, `Auto` or `1–12` for Secondary/Fillers), and regenerate or roll a new `Seed`.
+- **Top-Right Toggle**: Switch interface language between `IT` and `ENG`.
+
+### URL Query Parameters
+
+The application persists and restores state via URL query parameters:
+
+- `?seed=48291` — Reproduces a specific deterministic bouquet seed.
+- `?mix=h:lily=1,rose=1;s:poppy=auto;f:daisy=auto` — Encodes the exact species selection and counts (`h:` Primary/Hero, `s:` Secondary, `f:` Filler).
+- `?flower=rose&seed=48291` — Opens standalone single-species 3D preview mode (hides the bouquet panel and frames the single flower using its `previewCamera`).
+
+## Project Structure
 
 ```text
-FlowerGenerator → bouquet map → Three.js/WebGL → ImageData → ASCII
+Ascii_Flowers/
+├── index.html                  # App entry HTML
+├── package.json                # Dependencies (three, vite, typescript)
+├── tsconfig.json               # Strict TypeScript config
+└── src/
+    ├── main.ts                 # App bootstrap, animation loop, URL/state sync
+    ├── vite-env.d.ts           # Vite client asset type declarations
+    ├── assets/fonts/           # Self-hosted .woff2 fonts (Instrument Sans, IBM Plex Mono)
+    ├── flowers/
+    │   ├── catalog.ts          # Species registry & sprite asset mapping
+    │   ├── core/               # Shared types, LCG PRNG, color & geometry helpers
+    │   ├── bouquet/            # Layout optimizer, selection state, config constants
+    │   └── species/            # 14 self-contained procedural species modules + sprites
+    ├── rendering/
+    │   ├── threeBouquetRenderer.ts  # WebGLRenderer, 3-point lights, camera & orbit controls
+    │   ├── threeBouquetScene.ts     # 3D flower & stem assembly + bundle measurement
+    │   ├── bouquetRibbon.ts         # Procedural 3D satin ribbon wrap, knot, bow & tails
+    │   ├── threeHelpers.ts          # Shared petal mesh builder, curves, texture helpers
+    │   └── asciiRenderer.ts         # ImageData -> 260×155 colored ASCII canvas
+    ├── styles/
+    │   ├── fonts.css           # Local @font-face declarations
+    │   └── style.css           # Dark herbarium UI theme & responsive layout
+    └── ui/
+        ├── bouquetPanel.ts     # Bouquet composition panel component
+        └── i18n.ts             # IT / ENG localization & top-right toggle
 ```
-
-- `src/main.ts`: avvio dell’app, animazione e interazione;
-- `src/flowers/`: tipi, preset, generazione dei fiori e composizione del
-  bouquet. `bouquetConfig.ts` raccoglie i parametri e i preset;
-- `src/flowers/sunflower.ts`: generatore procedurale del girasole;
-- `src/flowers/tulip.ts`: prima bozza procedurale del tulipano;
-- `src/flowers/bouquet.ts`: planner size-aware per bouquet omogenei e misti;
-- `src/rendering/threeBouquetScene.ts`: costruzione della scena e delle mesh
-  procedurali;
-- `src/rendering/threeBouquetRenderer.ts`: renderer WebGL, camera, controlli
-  e acquisizione del buffer;
-- `src/rendering/asciiRenderer.ts`: conversione del buffer WebGL in ASCII;
-- `src/styles/`: stile dell’interfaccia.
-
-I fiori sono disposti in strati circolari adattivi basati sulle dimensioni
-misurate delle corolle. Il rendering ASCII usa una griglia di 260 colonne per
-155 righe, con una scala di caratteri da `.` a `@`.

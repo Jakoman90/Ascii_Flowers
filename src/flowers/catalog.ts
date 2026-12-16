@@ -17,6 +17,38 @@ import { snapdragonModule } from "./species/snapdragon/index.ts";
 import { sunflowerModule } from "./species/sunflower/index.ts";
 import { tulipModule } from "./species/tulip/index.ts";
 
+import cornflowerSprite from "./species/cornflower/cornflower.png";
+import craspediaSprite from "./species/craspedia/craspedia.png";
+import daisySprite from "./species/daisy/daisy.png";
+import eucalyptusSprite from "./species/eucalyptus/eucalyptus.png";
+import gypsophilaSprite from "./species/gypsophila/gypsophila.png";
+import lavenderSprite from "./species/lavender/lavender.png";
+import lilySprite from "./species/lily/lily.png";
+import peonySprite from "./species/peony/peony.png";
+import poppySprite from "./species/poppy/poppy.png";
+import ranunculusSprite from "./species/ranunculus/ranunculus.png";
+import roseSprite from "./species/rose/rose.png";
+import snapdragonSprite from "./species/snapdragon/snapdragon.png";
+import sunflowerSprite from "./species/sunflower/sunflower.png";
+import tulipSprite from "./species/tulip/tulip.png";
+
+export const SPECIES_SPRITES: Record<FlowerSpeciesId, string> = {
+  cornflower: cornflowerSprite,
+  craspedia: craspediaSprite,
+  daisy: daisySprite,
+  eucalyptus: eucalyptusSprite,
+  gypsophila: gypsophilaSprite,
+  lavender: lavenderSprite,
+  lily: lilySprite,
+  peony: peonySprite,
+  poppy: poppySprite,
+  ranunculus: ranunculusSprite,
+  rose: roseSprite,
+  snapdragon: snapdragonSprite,
+  sunflower: sunflowerSprite,
+  tulip: tulipSprite,
+};
+
 export const FLOWER_MODULES: readonly FlowerModule[] = [
   lilyModule,
   peonyModule,
@@ -59,4 +91,8 @@ export function getFlowerModule(type: string): FlowerModule | undefined {
 
 export function getSpeciesLabel(species: FlowerSpeciesId): string {
   return FLOWER_CATALOG[species].label;
+}
+
+export function getSpeciesSprite(species: FlowerSpeciesId): string {
+  return SPECIES_SPRITES[species];
 }
