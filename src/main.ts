@@ -190,8 +190,8 @@ function main(): void {
       asciiRenderer.reconfigure({
         columns: 122,
         rows: 118,
-        brightnessBoost: 1.25,
-        saturationBoost: 1.38,
+        brightnessBoost: 1.42,
+        saturationBoost: 1.42,
         luminanceGamma: 0.72,
         cellFillAlpha: 0,
       });
@@ -207,8 +207,8 @@ function main(): void {
       asciiRenderer.reconfigure({
         columns: 150,
         rows: 90,
-        brightnessBoost: 1.25,
-        saturationBoost: 1.38,
+        brightnessBoost: 1.4,
+        saturationBoost: 1.4,
         luminanceGamma: 0.72,
         cellFillAlpha: 0,
       });

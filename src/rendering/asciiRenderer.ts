@@ -148,7 +148,7 @@ export class AsciiRenderer {
     this.canvas.height = Math.round(
       (this.rows - 1) * this.rowAdvance + this.cellHeight,
     );
-    this.context.font = `bold ${this.cellHeight}px Consolas, monospace`;
+    this.context.font = `bold ${this.cellHeight}px Consolas, "SF Mono", Menlo, monospace`;
     this.context.textBaseline = "top";
 
     this.resized.width = this.columns;
