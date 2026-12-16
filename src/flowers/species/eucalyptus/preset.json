@@ -1,0 +1,72 @@
+{
+  "type": "eucalyptus",
+  "description": "Eucalipto ornamentale a fogliame sottile (Parvifolia Forest Sage, Gunnii Cider Silver-Green, Cinerea Soft Eucalyptus e Willow Gum Olive-Green) con stelo sottile arcuato, 8 coppie opposte ben distanziate di foglie ovate verdi e apice fogliare delicato",
+  "palette": {
+    "variants": [
+      {
+        "name": "Parvifolia Forest Sage (Verde Eucalipto Sottile)",
+        "weight": 0.38,
+        "petalBase": "#2B5B3F",
+        "petalMain": "#4E8A63",
+        "petalTip": "#9EC9AC",
+        "throatColor": "#D6EDE0",
+        "spotColor": "#1E422D",
+        "centerCore": "#4A5D3F",
+        "centerStamen": "#A8D49E",
+        "stigmaColor": "#7EB092",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Gunnii Cider Silver-Green (Verde Salvia Argentato)",
+        "weight": 0.28,
+        "petalBase": "#346652",
+        "petalMain": "#5C967E",
+        "petalTip": "#A9D2BE",
+        "throatColor": "#DCF0E6",
+        "spotColor": "#234A3B",
+        "centerCore": "#5B4B44",
+        "centerStamen": "#B5D9A6",
+        "stigmaColor": "#88BBA5",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Cinerea Soft Eucalyptus (Salvia Glauca Polverosa)",
+        "weight": 0.20,
+        "petalBase": "#3C6B58",
+        "petalMain": "#689E88",
+        "petalTip": "#B6D9C9",
+        "throatColor": "#E2F2EA",
+        "spotColor": "#284F3F",
+        "centerCore": "#5E4648",
+        "centerStamen": "#C2DFB2",
+        "stigmaColor": "#92C2AE",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Willow Gum Olive-Green (Verde Oliva Sottile)",
+        "weight": 0.14,
+        "petalBase": "#366335",
+        "petalMain": "#5C9456",
+        "petalTip": "#A4CF98",
+        "throatColor": "#D9EFCF",
+        "spotColor": "#244723",
+        "centerCore": "#4F5E38",
+        "centerStamen": "#BCE09E",
+        "stigmaColor": "#82B57A",
+        "emissiveIntensity": 0.05
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 16,
+    "samples": 64,
+    "edgeNoise": [0.018, 0.01],
+    "curl": [0.18, 0.32],
+    "cup": [0.22, 0.36]
+  },
+  "animation": {
+    "rotationSpeed": 0.02,
+    "swayAmplitude": 0.02,
+    "swaySpeed": 0.58
+  }
+}

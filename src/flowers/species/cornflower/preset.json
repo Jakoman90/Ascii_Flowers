@@ -1,0 +1,72 @@
+{
+  "type": "cornflower",
+  "description": "Fiordaliso botanico (Centaurea cyanus: Blue Boy, Emperor William, Blue Diadem, Frosty Bi-Color) con 20 fiori del raggio tubuloso-imbutiformi a 5 denti su 2 verticilli, disco centrale viola reale con antere argenteo-lavanda e involucro a squame frangiate",
+  "palette": {
+    "variants": [
+      {
+        "name": "Blue Boy (Blu Cobalto Classico)",
+        "weight": 0.36,
+        "petalBase": "#191F7A",
+        "petalMain": "#2C62E8",
+        "petalTip": "#8CD4FF",
+        "throatColor": "#DDE3FF",
+        "spotColor": "#102475",
+        "centerCore": "#24114A",
+        "centerStamen": "#EBE6FC",
+        "stigmaColor": "#48233B",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Emperor William (Blu Lapis Imperiale)",
+        "weight": 0.28,
+        "petalBase": "#141A68",
+        "petalMain": "#2254D8",
+        "petalTip": "#7BC8FA",
+        "throatColor": "#D2DAFC",
+        "spotColor": "#0C1C62",
+        "centerCore": "#1E0E42",
+        "centerStamen": "#E4DFF7",
+        "stigmaColor": "#421F36",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Blue Diadem (Blu Zaffiro e Cuore Reale)",
+        "weight": 0.22,
+        "petalBase": "#201A74",
+        "petalMain": "#365CE2",
+        "petalTip": "#94D8FF",
+        "throatColor": "#E3DCFF",
+        "spotColor": "#161E6E",
+        "centerCore": "#2C1252",
+        "centerStamen": "#F0EAFD",
+        "stigmaColor": "#4E2642",
+        "emissiveIntensity": 0.05
+      },
+      {
+        "name": "Frosty Bi-Color (Blu Brinato Bicolore)",
+        "weight": 0.14,
+        "petalBase": "#18227C",
+        "petalMain": "#2864EC",
+        "petalTip": "#BDEEFF",
+        "throatColor": "#EAEEFF",
+        "spotColor": "#102680",
+        "centerCore": "#22124D",
+        "centerStamen": "#F2EEFF",
+        "stigmaColor": "#4B2840",
+        "emissiveIntensity": 0.05
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 20,
+    "samples": 64,
+    "edgeNoise": [0.016, 0.008],
+    "curl": [0.24, 0.4],
+    "cup": [0.38, 0.56]
+  },
+  "animation": {
+    "rotationSpeed": 0.036,
+    "swayAmplitude": 0.018,
+    "swaySpeed": 0.66
+  }
+}

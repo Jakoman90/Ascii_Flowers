@@ -21,6 +21,8 @@ export const TARGET_BOUQUET_RADIUS = 455;
 export const MAX_ADAPTIVE_FLOWERS_PER_ENTRY = 24;
 /** Scale multiplier applied when a non-filler species is assigned the "filler" role. */
 export const FILLER_SCALE_MULTIPLIER = 0.84;
+/** Scale multiplier applied when a native filler species is promoted to the "secondary" role. */
+export const SECONDARY_PROMOTION_SCALE_MULTIPLIER = 1.18;
 /** Multi-pass filler scale tiers (role-override fillers, e.g. a poppy used as filler). */
 export const FILLER_SCALE_TIERS: readonly number[] = [0.72, 0.56];
 /** Multi-pass scale tiers for native fillers (e.g. daisy): full size first, then smaller to plug tight pockets. */

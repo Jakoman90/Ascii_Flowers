@@ -1,0 +1,72 @@
+{
+  "type": "gypsophila",
+  "description": "Gipsofila (Gypsophila paniculata, velo da sposa) filler a nuvola aerea con pannocchia a cime dicasiali ramificate su 4 livelli, 14 infiorescenze a mini-rosetta doppia 5-lobata bianco neve o rosa tenue, calici campanulati striati verde-bianco e micro-stami",
+  "palette": {
+    "variants": [
+      {
+        "name": "Million Stars (Bianco Neve Compatto)",
+        "weight": 0.38,
+        "petalBase": "#EDEFE8",
+        "petalMain": "#FCFCFA",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#E5ECC6",
+        "spotColor": "#354F38",
+        "centerCore": "#6F8C68",
+        "centerStamen": "#E8CE6B",
+        "stigmaColor": "#F5F7ED",
+        "emissiveIntensity": 0.07
+      },
+      {
+        "name": "Bristol Fairy (Bianco Classico Doppio)",
+        "weight": 0.27,
+        "petalBase": "#F0ECE6",
+        "petalMain": "#FAF9F7",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#EAE7C5",
+        "spotColor": "#3C573B",
+        "centerCore": "#75926C",
+        "centerStamen": "#E6CA64",
+        "stigmaColor": "#F7F5EE",
+        "emissiveIntensity": 0.07
+      },
+      {
+        "name": "Xlence (Bianco Perla Voluminoso)",
+        "weight": 0.2,
+        "petalBase": "#EAE5DC",
+        "petalMain": "#F7F5F0",
+        "petalTip": "#FFFFFF",
+        "throatColor": "#E4E8BE",
+        "spotColor": "#38523A",
+        "centerCore": "#6B8864",
+        "centerStamen": "#EBD06E",
+        "stigmaColor": "#F4F2EA",
+        "emissiveIntensity": 0.06
+      },
+      {
+        "name": "Flamingo Rosenschleier (Rosa Tenue Velo)",
+        "weight": 0.15,
+        "petalBase": "#F2D2DC",
+        "petalMain": "#FCE8EF",
+        "petalTip": "#FFF7FA",
+        "throatColor": "#EFE8C8",
+        "spotColor": "#4A434F",
+        "centerCore": "#768D6D",
+        "centerStamen": "#E7CB68",
+        "stigmaColor": "#F9EBF0",
+        "emissiveIntensity": 0.07
+      }
+    ]
+  },
+  "petalStyle": {
+    "count": 14,
+    "samples": 64,
+    "edgeNoise": [0.028, 0.016],
+    "curl": [0.38, 0.58],
+    "cup": [0.46, 0.68]
+  },
+  "animation": {
+    "rotationSpeed": 0.028,
+    "swayAmplitude": 0.024,
+    "swaySpeed": 0.64
+  }
+}

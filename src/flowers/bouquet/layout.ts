@@ -36,6 +36,7 @@ import {
   PACKING_TIGHTNESS,
   PETAL_SCALE,
   POCKET_CONTACT_BONUS,
+  SECONDARY_PROMOTION_SCALE_MULTIPLIER,
   SECONDARY_RADIUS_INSET,
   SELECTED_BOUQUET_PRESET,
   STEM_BUNDLE_BASE_RADIUS,
@@ -634,9 +635,12 @@ function buildGeneratedFlower(
   const profile = generator.bouquetProfile;
   const role = roleOverride ?? profile?.role ?? "secondary";
   const isRoleOverrideFiller = role === "filler" && profile?.role !== "filler";
+  const isPromotedSecondary = role === "secondary" && profile?.role === "filler";
   const baseScale = profile?.scale ?? PETAL_SCALE;
   const scale = isRoleOverrideFiller
     ? baseScale * (scaleMultiplierOverride ?? FILLER_SCALE_MULTIPLIER)
+    : isPromotedSecondary
+    ? baseScale * (scaleMultiplierOverride ?? SECONDARY_PROMOTION_SCALE_MULTIPLIER)
     : role === "filler"
     ? baseScale * (scaleMultiplierOverride ?? 1)
     : baseScale;

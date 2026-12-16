@@ -1,8 +1,11 @@
 import type { Group, Mesh } from "three";
 
 export type FlowerSpeciesId =
+  | "cornflower"
   | "craspedia"
   | "daisy"
+  | "eucalyptus"
+  | "gypsophila"
   | "lavender"
   | "lily"
   | "peony"

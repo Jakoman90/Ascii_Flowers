@@ -2,8 +2,11 @@ import type {
   FlowerModule,
   FlowerSpeciesId,
 } from "./core/types.ts";
+import { cornflowerModule } from "./species/cornflower/index.ts";
 import { craspediaModule } from "./species/craspedia/index.ts";
 import { daisyModule } from "./species/daisy/index.ts";
+import { eucalyptusModule } from "./species/eucalyptus/index.ts";
+import { gypsophilaModule } from "./species/gypsophila/index.ts";
 import { lavenderModule } from "./species/lavender/index.ts";
 import { lilyModule } from "./species/lily/index.ts";
 import { peonyModule } from "./species/peony/index.ts";
@@ -26,11 +29,17 @@ export const FLOWER_MODULES: readonly FlowerModule[] = [
   daisyModule,
   lavenderModule,
   craspediaModule,
+  cornflowerModule,
+  eucalyptusModule,
+  gypsophilaModule,
 ];
 
 export const FLOWER_CATALOG: Record<FlowerSpeciesId, FlowerModule> = {
+  cornflower: cornflowerModule,
   craspedia: craspediaModule,
   daisy: daisyModule,
+  eucalyptus: eucalyptusModule,
+  gypsophila: gypsophilaModule,
   lavender: lavenderModule,
   lily: lilyModule,
   peony: peonyModule,
