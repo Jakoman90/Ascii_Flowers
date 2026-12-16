@@ -356,6 +356,7 @@ canvas {
   width: 32px;
   height: 32px;
   object-fit: contain;
+  image-rendering: pixelated;
   display: block;
   transition: opacity 140ms var(--ease-out), filter 140ms var(--ease-out);
 }

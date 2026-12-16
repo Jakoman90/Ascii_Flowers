@@ -99,6 +99,15 @@ Runs TypeScript type-checking (`tsc --noEmit`) followed by the Vite production b
 npm run build
 ```
 
+### Deployment (Vercel)
+
+The app is a zero-config static **Vite** build ready for Vercel:
+
+- **Framework Preset:** `Vite`
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **Routing:** State is persisted via URL query parameters (`?seed=`, `?mix=`, `?flower=`), so no custom rewrite rules are required.
+
 ## 🎛️ Controls & URL Parameters
 
 ### Interactive Controls
