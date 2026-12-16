@@ -26,7 +26,7 @@ Built with **TypeScript**, **Three.js**, and **Vite**, the application models ev
 
 ## 🌸 Features
 
-- **14 Procedural Botanical Species**: 🪷 Lily, 🌸 Peony, 🌹 Garden Rose, 🌻 Sunflower, 🌺 Poppy, Ranunculus, Snapdragon, 🌷 Tulip, Cornflower, Craspedia, 🌼 Daisy, 🪻 Lavender, 🌿 Eucalyptus, and Baby's Breath (`gypsophila`).
+- **14 Procedural Botanical Species**: Lily, 🌸 Peony, 🌹 Garden Rose, 🌻 Sunflower, 🌺 Poppy, Ranunculus, Snapdragon, 🌷 Tulip, Cornflower, Craspedia, 🌼 Daisy, Lavender, 🌿 Eucalyptus, and Baby's Breath (`gypsophila`).
 - **Deterministic Seeded Generation**: Every flower's petal layout, color variant, micro-brightness, and spatial arrangement is driven by a 32-bit LCG PRNG (`SeededRandom`), making any bouquet reproducible via its `seed`.
 - **Collision-Free Bouquet Packing**: Multi-phase circle-tangent packing, 3D dome curvature, graph-colored vertical stagger, gear-meshing roll optimization, and adaptive petal cupping prevent unnatural flower intersections.
 - **Hand-Tied 3D Satin Ribbon & Bow**: A procedurally swept red satin ribbon wraps the gathered stem waist—automatically measured from the active stems—complete with a central knot, twin sculpted loops, and dovetail-notched tails.

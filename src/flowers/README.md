@@ -43,19 +43,19 @@ species/<name>/
 
 ## 🌿 Species Catalog (14 Species)
 
-| Species | ID | English / Italian | Allowed Roles |
+| Sprite | ID | English / Italian | Allowed Roles |
 | :---: | :--- | :--- | :--- |
-| 🪷 | `lily` | Lily / Giglio | `hero` |
-| 🌸 | `peony` | Peony / Peonia | `hero` |
-| 🌹 | `rose` | Garden rose / Rosa da giardino | `hero` |
-| 🌻 | `sunflower` | Sunflower / Girasole | `hero` |
-| 🌺 | `poppy` | Poppy / Papavero | `secondary`, `filler` |
-| 🏵️ | `ranunculus` | Ranunculus / Ranuncolo | `secondary` |
-| 🪴 | `snapdragon` | Snapdragon / Bocca di leone | `secondary` |
-| 🌷 | `tulip` | Tulip / Tulipano | `secondary`, `filler` |
-| 💠 | `cornflower` | Cornflower / Fiordaliso | `secondary`, `filler` |
-| 🟡 | `craspedia` | Craspedia / Craspedia | `filler` |
-| 🌼 | `daisy` | Daisy / Margherita | `filler` |
-| 🌿 | `eucalyptus` | Eucalyptus / Eucalipto | `filler` |
-| 🤍 | `gypsophila` | Baby's breath / Gipsofila | `filler` |
-| 🪻 | `lavender` | Lavender / Lavanda | `filler` |
+| <img src="species/lily/lily.png" width="28" height="28" alt="Lily" /> | `lily` | Lily / Giglio | `hero` |
+| <img src="species/peony/peony.png" width="28" height="28" alt="Peony" /> | `peony` | Peony / Peonia | `hero` |
+| <img src="species/rose/rose.png" width="28" height="28" alt="Garden rose" /> | `rose` | Garden rose / Rosa da giardino | `hero` |
+| <img src="species/sunflower/sunflower.png" width="28" height="28" alt="Sunflower" /> | `sunflower` | Sunflower / Girasole | `hero` |
+| <img src="species/poppy/poppy.png" width="28" height="28" alt="Poppy" /> | `poppy` | Poppy / Papavero | `secondary`, `filler` |
+| <img src="species/ranunculus/ranunculus.png" width="28" height="28" alt="Ranunculus" /> | `ranunculus` | Ranunculus / Ranuncolo | `secondary` |
+| <img src="species/snapdragon/snapdragon.png" width="28" height="28" alt="Snapdragon" /> | `snapdragon` | Snapdragon / Bocca di leone | `secondary` |
+| <img src="species/tulip/tulip.png" width="28" height="28" alt="Tulip" /> | `tulip` | Tulip / Tulipano | `secondary`, `filler` |
+| <img src="species/cornflower/cornflower.png" width="28" height="28" alt="Cornflower" /> | `cornflower` | Cornflower / Fiordaliso | `secondary`, `filler` |
+| <img src="species/craspedia/craspedia.png" width="28" height="28" alt="Craspedia" /> | `craspedia` | Craspedia / Craspedia | `filler` |
+| <img src="species/daisy/daisy.png" width="28" height="28" alt="Daisy" /> | `daisy` | Daisy / Margherita | `filler` |
+| <img src="species/eucalyptus/eucalyptus.png" width="28" height="28" alt="Eucalyptus" /> | `eucalyptus` | Eucalyptus / Eucalipto | `filler` |
+| <img src="species/gypsophila/gypsophila.png" width="28" height="28" alt="Baby's breath" /> | `gypsophila` | Baby's breath / Gipsofila | `filler` |
+| <img src="species/lavender/lavender.png" width="28" height="28" alt="Lavender" /> | `lavender` | Lavender / Lavanda | `filler` |
