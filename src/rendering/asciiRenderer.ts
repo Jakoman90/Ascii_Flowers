@@ -20,6 +20,10 @@ export interface AsciiRenderOptions {
   contrast?: number;
   /** Subtle per-cell color fill under each glyph (0 on desktop; helps mobile legibility). */
   cellFillAlpha?: number;
+  /** Optional font family override for crisp locally-bundled ASCII rendering. */
+  fontFamily?: string;
+  /** Render as colored botanical ink on light cotton paper instead of glowing glyphs on black. */
+  paperInk?: boolean;
 }
 
 function brightness(red: number, green: number, blue: number): number {
@@ -61,6 +65,74 @@ function vividRgb(
   ];
 }
 
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const hp = ((h % 360) + 360) % 360 / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  let r1 = 0;
+  let g1 = 0;
+  let b1 = 0;
+  if (hp < 1) { r1 = c; g1 = x; }
+  else if (hp < 2) { r1 = x; g1 = c; }
+  else if (hp < 3) { g1 = c; b1 = x; }
+  else if (hp < 4) { g1 = x; b1 = c; }
+  else if (hp < 5) { r1 = x; b1 = c; }
+  else { r1 = c; b1 = x; }
+  const m = l - c / 2;
+  return [
+    Math.round(Math.max(0, Math.min(255, (r1 + m) * 255))),
+    Math.round(Math.max(0, Math.min(255, (g1 + m) * 255))),
+    Math.round(Math.max(0, Math.min(255, (b1 + m) * 255))),
+  ];
+}
+
+function botanicalInkColor(
+  red: number,
+  green: number,
+  blue: number,
+): { rgb: [number, number, number]; whiteWashAlpha: number; luma: number } {
+  const r = red / 255;
+  const g = green / 255;
+  const b = blue / 255;
+  const maxC = Math.max(r, g, b);
+  const minC = Math.min(r, g, b);
+  const delta = maxC - minC;
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const sat = maxC > 0 ? delta / maxC : 0;
+
+  let hue = 0;
+  if (delta > 0.0001) {
+    if (maxC === r) hue = 60 * (((g - b) / delta) % 6);
+    else if (maxC === g) hue = 60 * ((b - r) / delta + 2);
+    else hue = 60 * ((r - g) / delta + 4);
+    if (hue < 0) hue += 360;
+  }
+
+  // Pale/white petals: subtle luminous ivory wash under delicate warm-graphite engraving ink
+  if (sat < 0.24 && luma > 0.42) {
+    const wash = Math.min(0.82, Math.max(0, (luma - 0.42) * 1.45));
+    const inkL = 0.26 + Math.min(1, luma) * 0.28;
+    return {
+      rgb: hslToRgb(34, 0.14, inkL),
+      whiteWashAlpha: wash,
+      luma,
+    };
+  }
+
+  // Warm-shift bright yellows slightly into golden marigold/ochre so they stay crisp on cream paper
+  const isYellowBand = hue >= 36 && hue <= 76;
+  const adjustedHue = isYellowBand ? hue - 7 : hue;
+  const inkSat = Math.min(0.92, Math.max(0.28, sat * 1.32));
+  const maxLightness = isYellowBand ? 0.43 : 0.48;
+  const inkLightness = Math.min(maxLightness, 0.16 + luma * 0.36);
+
+  return {
+    rgb: hslToRgb(adjustedHue, inkSat, inkLightness),
+    whiteWashAlpha: 0,
+    luma,
+  };
+}
+
 export function renderAscii(
   pixelBuffer: ImageData,
   options: AsciiRenderOptions = {},
@@ -80,6 +152,8 @@ export class AsciiRenderer {
   private luminanceGamma: number;
   private contrast: number;
   private cellFillAlpha: number;
+  private fontFamily: string;
+  private paperInk: boolean;
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly source: HTMLCanvasElement;
@@ -100,6 +174,9 @@ export class AsciiRenderer {
     this.luminanceGamma = options.luminanceGamma ?? 0.72;
     this.contrast = options.contrast ?? 1;
     this.cellFillAlpha = options.cellFillAlpha ?? 0;
+    this.fontFamily =
+      options.fontFamily ?? 'Consolas, "SF Mono", Menlo, monospace';
+    this.paperInk = options.paperInk ?? false;
 
     this.canvas = document.createElement("canvas");
     const context = this.canvas.getContext("2d");
@@ -139,6 +216,9 @@ export class AsciiRenderer {
     this.luminanceGamma = options.luminanceGamma ?? 0.72;
     this.contrast = options.contrast ?? 1;
     this.cellFillAlpha = options.cellFillAlpha ?? 0;
+    this.fontFamily =
+      options.fontFamily ?? 'Consolas, "SF Mono", Menlo, monospace';
+    this.paperInk = options.paperInk ?? false;
 
     const dimsChanged =
       nextColumns !== this.columns ||
@@ -162,7 +242,7 @@ export class AsciiRenderer {
     this.canvas.height = Math.round(
       (this.rows - 1) * this.rowAdvance + this.cellHeight,
     );
-    this.context.font = `bold ${this.cellHeight}px Consolas, "SF Mono", Menlo, monospace`;
+    this.context.font = `bold ${this.cellHeight}px ${this.fontFamily}`;
     this.context.textBaseline = "top";
 
     this.resized.width = this.columns;
@@ -180,7 +260,7 @@ export class AsciiRenderer {
     }
   }
 
-  render(pixelBuffer: ImageData): HTMLCanvasElement {
+  render(pixelBuffer: ImageData, revealProgress = 1): HTMLCanvasElement {
     if (
       this.source.width !== pixelBuffer.width ||
       this.source.height !== pixelBuffer.height
@@ -210,6 +290,11 @@ export class AsciiRenderer {
       this.context.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
 
+    const isRevealing = revealProgress < 1;
+    const clampedReveal = Math.max(0, Math.min(1, revealProgress));
+    const halfCols = this.columns * 0.5;
+    const halfRows = this.rows * 0.5;
+
     for (let row = 0; row < this.rows; row += 1) {
       for (let column = 0; column < this.columns; column += 1) {
         const offset = (row * this.columns + column) * 4;
@@ -221,22 +306,88 @@ export class AsciiRenderer {
           continue;
         }
 
-        const character = characterForLuminance(
-          brightness(red, green, blue) + this.noise[row * this.columns + column],
+        const cellIndex = row * this.columns + column;
+        const noiseValue = this.noise[cellIndex];
+        let localScale = 1;
+        if (isRevealing) {
+          const dx = (column - halfCols) / Math.max(1, halfCols);
+          const dy = (row - halfRows) / Math.max(1, halfRows);
+          const radial = Math.min(1, Math.hypot(dx, dy) * 0.85);
+          const cellStart = radial * 0.45 + (noiseValue + 0.06) * 1.4;
+          localScale = Math.max(
+            0,
+            Math.min(1, (clampedReveal - cellStart) / 0.48),
+          );
+          if (localScale <= 0.02) {
+            continue;
+          }
+        }
+
+        const cellX = column * this.cellWidth;
+        const cellY = row * this.rowAdvance;
+
+        if (this.paperInk) {
+          const { rgb, whiteWashAlpha, luma } = botanicalInkColor(
+            red,
+            green,
+            blue,
+          );
+          // Subtractive botanical engraving: darker shadows get denser ink glyphs; highlights stay airy
+          const inkDensity = Math.max(
+            0.14,
+            Math.min(1, (1 - luma) * 0.86 + 0.16 + noiseValue),
+          );
+          const inkIndex = Math.min(
+            ASCII_SCALE.length - 1,
+            Math.floor(inkDensity * ASCII_SCALE.length),
+          );
+          const character = ASCII_SCALE[inkIndex];
+
+          if (whiteWashAlpha > 0) {
+            this.context.fillStyle = `rgba(255, 253, 248, ${whiteWashAlpha.toFixed(3)})`;
+            this.context.fillRect(
+              cellX,
+              cellY,
+              this.cellWidth + 0.6,
+              this.rowAdvance + 0.6,
+            );
+          } else if (this.cellFillAlpha > 0) {
+            this.context.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${this.cellFillAlpha})`;
+            this.context.fillRect(
+              cellX,
+              cellY,
+              this.cellWidth + 0.5,
+              this.rowAdvance + 0.5,
+            );
+          }
+
+          this.context.fillStyle = `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`;
+          this.context.fillText(character, cellX, cellY);
+          continue;
+        }
+
+        const rawCharacter = characterForLuminance(
+          brightness(red, green, blue) + noiseValue,
           this.luminanceGamma,
           this.contrast,
         );
+        const character = isRevealing
+          ? ASCII_SCALE[
+              Math.min(
+                ASCII_SCALE.indexOf(rawCharacter),
+                Math.floor(localScale * ASCII_SCALE.length),
+              )
+            ]
+          : rawCharacter;
         const [vividR, vividG, vividB] = vividRgb(
           red,
           green,
           blue,
           this.saturationBoost,
-          this.brightnessBoost,
+          this.brightnessBoost * (isRevealing ? 0.55 + 0.45 * localScale : 1),
         );
-        const cellX = column * this.cellWidth;
-        const cellY = row * this.rowAdvance;
         if (this.cellFillAlpha > 0) {
-          this.context.fillStyle = `rgba(${vividR}, ${vividG}, ${vividB}, ${this.cellFillAlpha})`;
+          this.context.fillStyle = `rgba(${vividR}, ${vividG}, ${vividB}, ${this.cellFillAlpha * localScale})`;
           this.context.fillRect(
             cellX,
             cellY,

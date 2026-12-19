@@ -13,6 +13,9 @@ import { SeededRandom } from "./flowers/core/random.ts";
 import { AsciiRenderer } from "./rendering/asciiRenderer.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
 import { createBouquetPanel } from "./ui/bouquetPanel.ts";
+import { createGiftComposer, type GiftComposerController } from "./ui/giftModal.ts";
+import { createGiftOverlay, type GiftOverlayController } from "./ui/giftOverlay.ts";
+import { GIFT_CARD_QUERY_PARAM, parseGiftCardFromSearch } from "./ui/giftUrl.ts";
 import {
   createLanguageToggle,
   loadPersistedLanguage,
@@ -90,6 +93,29 @@ function main(): void {
 
   let panelElement: HTMLElement | null = null;
   let langToggleElement: HTMLElement | null = null;
+  let giftComposer: GiftComposerController | null = null;
+  let giftOverlay: GiftOverlayController | null = null;
+
+  const incomingGiftCard = !isSingleFlowerPreview
+    ? parseGiftCardFromSearch(window.location.search)
+    : null;
+  let revealProgress = incomingGiftCard ? 0 : 1;
+  let revealStartTime: number | null = null;
+  const REVEAL_DURATION_MS = 1450;
+
+  const clearGiftParamsFromUrl = (): void => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(GIFT_CARD_QUERY_PARAM);
+      url.searchParams.delete("to");
+      url.searchParams.delete("from");
+      url.searchParams.delete("msg");
+      window.history.replaceState(null, "", url);
+    } catch {
+      // Ignore history API errors in restricted environments.
+    }
+  };
+
   if (!isSingleFlowerPreview) {
     let currentLanguage: Language = loadPersistedLanguage();
     document.documentElement.lang = currentLanguage;
@@ -127,11 +153,58 @@ function main(): void {
     panelElement = panel.element;
     appRoot.appendChild(panel.element);
 
+    giftComposer = createGiftComposer(
+      {
+        threeRenderer,
+        getSeed: () => currentSeed,
+        getSelection: () => currentSelection,
+        onQuickShuffle: () => {
+          if (!hasSelectedFlowers(currentSelection)) return;
+          const nextSeed = createRandomSeed();
+          panel.setSeed(nextSeed);
+          regenerateBouquet(currentSelection, nextSeed);
+        },
+        initialCard: incomingGiftCard,
+      },
+      currentLanguage,
+    );
+    appRoot.appendChild(giftComposer.barElement);
+    appRoot.appendChild(giftComposer.modalElement);
+
+    if (incomingGiftCard) {
+      giftComposer.setBarVisible(false);
+      giftOverlay = createGiftOverlay(incomingGiftCard, currentLanguage, {
+        onOpen: () => {
+          const reducedMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+          ).matches;
+          if (reducedMotion) {
+            revealProgress = 1;
+            revealStartTime = null;
+          } else {
+            revealProgress = 0;
+            revealStartTime = performance.now();
+          }
+        },
+        onSavePostcard: () => {
+          giftComposer?.open(incomingGiftCard, true);
+        },
+        onDismiss: () => {
+          clearGiftParamsFromUrl();
+          giftComposer?.setBarVisible(true);
+        },
+      });
+      appRoot.appendChild(giftOverlay.noteElement);
+      appRoot.appendChild(giftOverlay.envelopeElement);
+    }
+
     const langToggle = createLanguageToggle(currentLanguage, (nextLang) => {
       currentLanguage = nextLang;
       saveLanguage(nextLang);
       document.documentElement.lang = nextLang;
       panel.setLanguage(nextLang);
+      giftComposer?.setLanguage(nextLang);
+      giftOverlay?.setLanguage(nextLang);
     });
     langToggleElement = langToggle.element;
     appRoot.appendChild(langToggle.element);
@@ -242,7 +315,13 @@ function main(): void {
     if (
       event.target instanceof Node &&
       ((panelElement && panelElement.contains(event.target)) ||
-        (langToggleElement && langToggleElement.contains(event.target)))
+        (langToggleElement && langToggleElement.contains(event.target)) ||
+        (giftComposer &&
+          (giftComposer.barElement.contains(event.target) ||
+            giftComposer.modalElement.contains(event.target))) ||
+        (giftOverlay &&
+          (giftOverlay.envelopeElement.contains(event.target) ||
+            giftOverlay.noteElement.contains(event.target))))
     ) {
       return;
     }
@@ -253,8 +332,16 @@ function main(): void {
   const animate = (time: number): void => {
     const delta = Math.min(0.1, (time - previousTime) / 1000);
     previousTime = time;
+    if (revealStartTime !== null) {
+      const t = Math.min(1, (time - revealStartTime) / REVEAL_DURATION_MS);
+      revealProgress = 1 - (1 - t) ** 3;
+      if (t >= 1) {
+        revealProgress = 1;
+        revealStartTime = null;
+      }
+    }
     const renderBuffer = threeRenderer.render(delta * 0.24);
-    const asciiCanvas = asciiRenderer.render(renderBuffer);
+    const asciiCanvas = asciiRenderer.render(renderBuffer, revealProgress);
     if (
       displayCanvas.width !== asciiCanvas.width ||
       displayCanvas.height !== asciiCanvas.height

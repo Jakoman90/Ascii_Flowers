@@ -1,3 +1,5 @@
+import diceIconUrl from "../assets/sprites/dice-icon.png";
+import herbariumBookIconUrl from "../assets/sprites/herbarium-book-icon.png";
 import {
   ADAPTIVE_MAX_FIXED_COUNT,
   ADAPTIVE_MIN_FIXED_COUNT,
@@ -47,7 +49,6 @@ const ISOLATED_EVENTS = [
 ] as const;
 
 const CHEVRON_ICON = `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 6.5L8 10L11.5 6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const SHUFFLE_ICON = `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 5H5C6.2 5 7 5.6 7.8 6.8L8.6 8.2C9.4 9.4 10.2 10 11.4 10H13.5M13.5 10L11.5 8M13.5 10L11.5 12M2.5 11H5C6 11 6.7 10.6 7.3 9.8M13.5 5H11.4C10.4 5 9.7 5.4 9.1 6.2M13.5 5L11.5 3M13.5 5L11.5 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export function createBouquetPanel(
   initialSelection: BouquetSelection,
@@ -60,7 +61,7 @@ export function createBouquetPanel(
     window.matchMedia("(max-width: 768px)").matches;
 
   let state = cloneBouquetSelection(initialSelection);
-  let collapsed = isMobileViewport();
+  let collapsed = true;
   let language: Language = initialLanguage;
 
   const panel = document.createElement("aside");
@@ -80,13 +81,21 @@ export function createBouquetPanel(
   const headerMeta = document.createElement("div");
   headerMeta.className = "bouquet-panel__header-meta";
 
+  const headerSprite = document.createElement("img");
+  headerSprite.className = "bouquet-panel__header-sprite";
+  headerSprite.src = herbariumBookIconUrl;
+  headerSprite.alt = "";
+  headerSprite.width = 29;
+  headerSprite.height = 18;
+  headerSprite.draggable = false;
+
   const title = document.createElement("h2");
   title.className = "bouquet-panel__title";
 
   const activeSummary = document.createElement("span");
   activeSummary.className = "bouquet-panel__summary";
 
-  headerMeta.append(title, activeSummary);
+  headerMeta.append(headerSprite, title, activeSummary);
 
   const toggleCollapseBtn = document.createElement("button");
   toggleCollapseBtn.type = "button";
@@ -384,7 +393,7 @@ export function createBouquetPanel(
 
   const seedValue = document.createElement("code");
   seedValue.className = "bouquet-panel__seed-value";
-  seedValue.textContent = String(initialSeed);
+  seedValue.textContent = `n° ${initialSeed}`;
 
   seedRow.append(seedLabel, seedValue);
 
@@ -398,7 +407,15 @@ export function createBouquetPanel(
   const newSeedBtn = document.createElement("button");
   newSeedBtn.type = "button";
   newSeedBtn.className = "bouquet-panel__btn bouquet-panel__btn--icon";
-  newSeedBtn.innerHTML = SHUFFLE_ICON;
+
+  const diceSprite = document.createElement("img");
+  diceSprite.className = "bouquet-panel__dice-sprite";
+  diceSprite.src = diceIconUrl;
+  diceSprite.alt = "";
+  diceSprite.width = 20;
+  diceSprite.height = 22;
+  diceSprite.draggable = false;
+  newSeedBtn.appendChild(diceSprite);
 
   generateBtn.addEventListener("click", () => {
     if (!hasSelectedFlowers(state)) return;
@@ -534,7 +551,7 @@ export function createBouquetPanel(
   return {
     element: panel,
     setSeed: (seed: number) => {
-      seedValue.textContent = String(seed);
+      seedValue.textContent = `n° ${seed}`;
     },
     setSelection: (next: BouquetSelection) => {
       state = cloneBouquetSelection(next);

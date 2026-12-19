@@ -22,6 +22,40 @@ export interface UiMessages {
   newSeedTitle: string;
   newSeedAria: string;
   languageSwitchAria: string;
+  // Gift & Postcard UI
+  giftBarButton: string;
+  giftBarAria: string;
+  quickShuffleAria: string;
+  giftModalTitle: string;
+  giftModalCloseAria: string;
+  giftTabWrite: string;
+  giftTabPreview: string;
+  giftToLabel: string;
+  giftToPlaceholder: string;
+  giftMessageLabel: string;
+  giftMessagePlaceholder: string;
+  giftFromLabel: string;
+  giftFromPlaceholder: string;
+  giftFormatLabel: string;
+  giftFormatStory: string;
+  giftFormatPost: string;
+  giftShareButton: string;
+  giftCopyLinkButton: string;
+  giftDownloadButton: string;
+  giftCopiedFeedback: string;
+  giftDownloadedFeedback: string;
+  giftSharedFeedback: string;
+  giftShareTitle: string;
+  formatShareText: (to: string, from: string) => string;
+  // Envelope & Received Note
+  envelopeDefaultHeader: string;
+  formatEnvelopeTo: (to: string) => string;
+  formatEnvelopeFrom: (from: string) => string;
+  envelopeOpenButton: string;
+  noteCollapseAria: string;
+  noteExpandAria: string;
+  noteSavePostcardButton: string;
+  noteReplyButton: string;
 }
 
 const MESSAGES: Record<Language, UiMessages> = {
@@ -44,6 +78,43 @@ const MESSAGES: Record<Language, UiMessages> = {
     newSeedTitle: "Nuovo seed",
     newSeedAria: "Genera con un nuovo seed",
     languageSwitchAria: "Seleziona lingua",
+    giftBarButton: "Regala",
+    giftBarAria: "Scrivi un biglietto o crea una cartolina",
+    quickShuffleAria: "Nuovo bouquet casuale",
+    giftModalTitle: "Regala questo bouquet",
+    giftModalCloseAria: "Chiudi",
+    giftTabWrite: "Biglietto",
+    giftTabPreview: "Cartolina",
+    giftToLabel: "Per",
+    giftToPlaceholder: "Giulia",
+    giftMessageLabel: "Dedica",
+    giftMessagePlaceholder: "Scrivi qualche riga da allegare ai fiori…",
+    giftFromLabel: "Da",
+    giftFromPlaceholder: "Il tuo nome",
+    giftFormatLabel: "Formato cartolina",
+    giftFormatStory: "Storie 9:16",
+    giftFormatPost: "Post 4:5",
+    giftShareButton: "Condividi",
+    giftCopyLinkButton: "Copia link",
+    giftDownloadButton: "Salva cartolina",
+    giftCopiedFeedback: "Link copiato negli appunti",
+    giftDownloadedFeedback: "Cartolina salvata",
+    giftSharedFeedback: "Condiviso",
+    giftShareTitle: "Un bouquet per te",
+    formatShareText: (to, from) => {
+      if (to && from) return `Un bouquet per ${to}, da ${from}`;
+      if (to) return `Un bouquet per ${to}`;
+      if (from) return `Un bouquet da ${from}`;
+      return "Ti ho composto un bouquet";
+    },
+    envelopeDefaultHeader: "Un bouquet per te",
+    formatEnvelopeTo: (to) => `Per ${to}`,
+    formatEnvelopeFrom: (from) => `da ${from}`,
+    envelopeOpenButton: "Apri il bouquet",
+    noteCollapseAria: "Chiudi biglietto",
+    noteExpandAria: "Riapri biglietto",
+    noteSavePostcardButton: "Salva cartolina",
+    noteReplyButton: "Componi il tuo",
   },
   en: {
     panelAriaLabel: "Bouquet composition",
@@ -64,6 +135,43 @@ const MESSAGES: Record<Language, UiMessages> = {
     newSeedTitle: "New seed",
     newSeedAria: "Generate with a new seed",
     languageSwitchAria: "Select language",
+    giftBarButton: "Gift",
+    giftBarAria: "Write a card or save a postcard",
+    quickShuffleAria: "New random bouquet",
+    giftModalTitle: "Gift this bouquet",
+    giftModalCloseAria: "Close",
+    giftTabWrite: "Card",
+    giftTabPreview: "Postcard",
+    giftToLabel: "For",
+    giftToPlaceholder: "Clara",
+    giftMessageLabel: "Message",
+    giftMessagePlaceholder: "Write a few lines to tuck into the bouquet…",
+    giftFromLabel: "From",
+    giftFromPlaceholder: "Your name",
+    giftFormatLabel: "Postcard format",
+    giftFormatStory: "Stories 9:16",
+    giftFormatPost: "Post 4:5",
+    giftShareButton: "Share",
+    giftCopyLinkButton: "Copy link",
+    giftDownloadButton: "Save postcard",
+    giftCopiedFeedback: "Link copied to clipboard",
+    giftDownloadedFeedback: "Postcard saved",
+    giftSharedFeedback: "Shared",
+    giftShareTitle: "A bouquet for you",
+    formatShareText: (to, from) => {
+      if (to && from) return `A bouquet for ${to}, from ${from}`;
+      if (to) return `A bouquet for ${to}`;
+      if (from) return `A bouquet from ${from}`;
+      return "I arranged a bouquet for you";
+    },
+    envelopeDefaultHeader: "A bouquet for you",
+    formatEnvelopeTo: (to) => `For ${to}`,
+    formatEnvelopeFrom: (from) => `from ${from}`,
+    envelopeOpenButton: "Open bouquet",
+    noteCollapseAria: "Fold card",
+    noteExpandAria: "Open card",
+    noteSavePostcardButton: "Save postcard",
+    noteReplyButton: "Arrange yours",
   },
 };
 

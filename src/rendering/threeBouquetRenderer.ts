@@ -261,6 +261,48 @@ export class ThreeBouquetRenderer {
     );
   }
 
+  /**
+   * Captures a high-resolution snapshot at the requested dimensions without
+   * advancing rotation or leaving the live renderer resized.
+   */
+  captureSnapshot(
+    width: number,
+    height: number,
+    rotationOverride?: number,
+    distanceOverride?: number,
+  ): ImageData {
+    const prevWidth = this.canvas.width;
+    const prevHeight = this.canvas.height;
+    const prevDistance = this.cameraDistance;
+    const needsResize = prevWidth !== width || prevHeight !== height;
+    const needsDistance =
+      distanceOverride !== undefined && distanceOverride !== prevDistance;
+
+    if (needsResize) {
+      this.resize(width, height);
+    }
+    if (needsDistance && distanceOverride !== undefined) {
+      this.cameraDistance = distanceOverride;
+      this.updateCamera();
+    }
+
+    const targetRotation = rotationOverride ?? this.bouquetRotation;
+    this.bouquet.rotation.y = targetRotation;
+    this.renderer.render(this.scene, this.camera);
+    this.captureContext.drawImage(this.canvas, 0, 0);
+    const snapshot = this.captureContext.getImageData(0, 0, width, height);
+
+    this.bouquet.rotation.y = this.bouquetRotation;
+    if (needsDistance) {
+      this.cameraDistance = prevDistance;
+      this.updateCamera();
+    }
+    if (needsResize) {
+      this.resize(prevWidth, prevHeight);
+    }
+    return snapshot;
+  }
+
   dispose(): void {
     if (this.currentBouquetGroup) {
       this.bouquet.remove(this.currentBouquetGroup);
