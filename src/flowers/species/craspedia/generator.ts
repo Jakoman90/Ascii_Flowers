@@ -6,20 +6,17 @@ import type {
   FlowerGenerator,
   FlowerMap,
   FlowerPreset,
-  FlowerRenderLayer,
   PetalParameters,
   Point,
 } from "../../core/types.ts";
 import { calculateCraspediaCrownRadius } from "./geometry.ts";
-
-const SIZE = 1000;
 
 const CRASPEDIA_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
   "craspedia",
 );
 
-export function createCraspediaMap(
+function createCraspediaMap(
   seed: number,
   preset: FlowerPreset = CRASPEDIA_PRESET,
 ): FlowerMap {
@@ -106,98 +103,6 @@ export function createCraspediaMap(
   };
 }
 
-function drawCraspediaLayer(
-  context: CanvasRenderingContext2D,
-  map: FlowerMap,
-  layer: FlowerRenderLayer,
-  scale: number,
-): void {
-  const random = new SeededRandom(map.seed ^ 0x517cc1b7);
-  const radius = (map.centerProfile?.radius ?? 52) * scale;
-
-  if (layer === "stem" || layer === "all") {
-    context.save();
-    context.strokeStyle = map.stem.color;
-    context.lineWidth = map.stem.width * scale;
-    context.lineCap = "round";
-    context.beginPath();
-    context.moveTo(map.stem.start.x * scale, map.stem.start.y * scale);
-    context.bezierCurveTo(
-      map.stem.control1.x * scale,
-      map.stem.control1.y * scale,
-      map.stem.control2.x * scale,
-      map.stem.control2.y * scale,
-      map.stem.end.x * scale,
-      map.stem.end.y * scale,
-    );
-    context.stroke();
-    context.restore();
-  }
-
-  if (layer === "petals" || layer === "all") {
-    context.save();
-    const cx = map.center.x * scale;
-    const cy = map.center.y * scale;
-    const gradient = context.createRadialGradient(
-      cx - radius * 0.25,
-      cy - radius * 0.25,
-      radius * 0.1,
-      cx,
-      cy,
-      radius,
-    );
-    gradient.addColorStop(0, map.petalTipColor ?? "#fff066");
-    gradient.addColorStop(0.6, map.petalColor ?? "#ffd00a");
-    gradient.addColorStop(1, map.petalBaseColor ?? "#c98a06");
-    context.fillStyle = gradient;
-    context.beginPath();
-    context.arc(cx, cy, radius, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
-  }
-
-  if (layer === "center" || layer === "all") {
-    context.save();
-    const cx = map.center.x * scale;
-    const cy = map.center.y * scale;
-    const goldenAngle = 2.399963229728653;
-    for (let i = 0; i < 60; i += 1) {
-      const r = Math.sqrt((i + 0.5) / 60) * radius * 0.92;
-      const a = i * goldenAngle + random.range(-0.08, 0.08);
-      context.fillStyle =
-        i % 3 === 0
-          ? (map.petalTipColor ?? "#fff066")
-          : (map.petalThroatColor ?? "#9e6404");
-      context.beginPath();
-      context.arc(
-        cx + Math.cos(a) * r,
-        cy + Math.sin(a) * r,
-        3.2 * scale,
-        0,
-        Math.PI * 2,
-      );
-      context.fill();
-    }
-    context.restore();
-  }
-}
-
-export function renderCraspedia(
-  map: FlowerMap,
-  size = SIZE,
-  layer: FlowerRenderLayer = "all",
-): ImageData {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("Unable to create the craspedia canvas context.");
-  }
-  drawCraspediaLayer(context, map, layer, size / SIZE);
-  return context.getImageData(0, 0, size, size);
-}
-
 export const craspediaGenerator: FlowerGenerator = {
   type: "craspedia",
   bouquetProfile: {
@@ -207,9 +112,6 @@ export const craspediaGenerator: FlowerGenerator = {
     spacingMultiplier: 0.98,
     heightOffset: 0.16,
   },
-  bouquetCenterScale: 0.9,
   calculateCrownRadius: calculateCraspediaCrownRadius,
   createMap: createCraspediaMap,
-  render: (map, size) => renderCraspedia(map, size, "all"),
-  renderLayer: (map, layer, size) => renderCraspedia(map, size, layer),
 };

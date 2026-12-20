@@ -6,20 +6,17 @@ import type {
   FlowerGenerator,
   FlowerMap,
   FlowerPreset,
-  FlowerRenderLayer,
   PetalParameters,
   Point,
 } from "../../core/types.ts";
 import { calculateSnapdragonCrownRadius } from "./geometry.ts";
-
-const SIZE = 1000;
 
 const SNAPDRAGON_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
   "snapdragon",
 );
 
-export function createSnapdragonMap(
+function createSnapdragonMap(
   seed: number,
   preset: FlowerPreset = SNAPDRAGON_PRESET,
 ): FlowerMap {
@@ -107,98 +104,6 @@ export function createSnapdragonMap(
   };
 }
 
-function drawSnapdragonLayer(
-  context: CanvasRenderingContext2D,
-  map: FlowerMap,
-  layer: FlowerRenderLayer,
-  scale: number,
-): void {
-  const random = new SeededRandom(map.seed ^ 0x61c88647);
-
-  if (layer === "stem" || layer === "all") {
-    context.save();
-    context.strokeStyle = map.stem.color;
-    context.lineWidth = map.stem.width * scale;
-    context.lineCap = "round";
-    context.beginPath();
-    context.moveTo(map.stem.start.x * scale, map.stem.start.y * scale);
-    context.bezierCurveTo(
-      map.stem.control1.x * scale,
-      map.stem.control1.y * scale,
-      map.stem.control2.x * scale,
-      map.stem.control2.y * scale,
-      map.stem.end.x * scale,
-      map.stem.end.y * scale,
-    );
-    context.stroke();
-    context.restore();
-  }
-
-  if (layer === "petals" || layer === "all") {
-    for (const petal of map.petals) {
-      if (petal.visible === false) continue;
-      context.save();
-      context.translate(petal.center.x * scale, petal.center.y * scale);
-      context.rotate(petal.angle);
-      const length = petal.length * scale;
-      const width = petal.width * scale;
-      const gradient = context.createLinearGradient(0, 0, length, 0);
-      gradient.addColorStop(0, map.petalBaseColor ?? "#d95f8c");
-      gradient.addColorStop(0.55, map.petalColor ?? "#f7a8c4");
-      gradient.addColorStop(1, map.petalTipColor ?? "#ffd9e8");
-      context.fillStyle = gradient;
-      context.beginPath();
-      context.moveTo(0, 0);
-      context.quadraticCurveTo(length * 0.55, -width * 0.55, length, 0);
-      context.quadraticCurveTo(length * 0.55, width * 0.55, 0, 0);
-      context.fill();
-
-      context.fillStyle = map.petalThroatColor ?? "#ffb84d";
-      context.beginPath();
-      context.ellipse(
-        length * 0.42,
-        0,
-        length * 0.16,
-        width * 0.2,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      context.fill();
-      context.restore();
-    }
-  }
-
-  if (layer === "center" || layer === "all") {
-    context.save();
-    context.fillStyle = map.centerProfile?.color ?? "#6b9e3e";
-    for (let bud = 0; bud < 6; bud += 1) {
-      const y = (map.center.y - 118 - bud * 14) * scale;
-      const x = (map.center.x + random.range(-6, 6)) * scale;
-      context.beginPath();
-      context.ellipse(x, y, 8 * scale, 11 * scale, 0, 0, Math.PI * 2);
-      context.fill();
-    }
-    context.restore();
-  }
-}
-
-export function renderSnapdragon(
-  map: FlowerMap,
-  size = SIZE,
-  layer: FlowerRenderLayer = "all",
-): ImageData {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("Unable to create the snapdragon canvas context.");
-  }
-  drawSnapdragonLayer(context, map, layer, size / SIZE);
-  return context.getImageData(0, 0, size, size);
-}
-
 export const snapdragonGenerator: FlowerGenerator = {
   type: "snapdragon",
   bouquetProfile: {
@@ -208,9 +113,6 @@ export const snapdragonGenerator: FlowerGenerator = {
     spacingMultiplier: 1.08,
     heightOffset: 0.16,
   },
-  bouquetCenterScale: 0.78,
   calculateCrownRadius: calculateSnapdragonCrownRadius,
   createMap: createSnapdragonMap,
-  render: (map, size) => renderSnapdragon(map, size, "all"),
-  renderLayer: (map, layer, size) => renderSnapdragon(map, size, layer),
 };

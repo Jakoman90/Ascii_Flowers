@@ -65,13 +65,13 @@ export interface GiftCardData {
   msg: string;
 }
 
-export interface SharedBouquetPayload {
+interface SharedBouquetPayload {
   seed: number;
   selection: BouquetSelection;
   card: GiftCardData | null;
 }
 
-export interface ParsedLocationState {
+interface ParsedLocationState {
   seed: number | null;
   selection: BouquetSelection | null;
   card: GiftCardData | null;
@@ -103,7 +103,7 @@ export function normalizeGiftCard(input: Partial<GiftCardData>): GiftCardData {
   };
 }
 
-export function hasGiftCardContent(
+function hasGiftCardContent(
   card: GiftCardData | null | undefined,
 ): boolean {
   if (!card) return false;
@@ -394,7 +394,7 @@ function applySeedMask(
 
 // === COMPACT OPAQUE TOKEN ENCODE / DECODE ===
 
-export async function encodeSharedBouquetToken(
+async function encodeSharedBouquetToken(
   seed: number,
   selection: BouquetSelection,
   card?: GiftCardData | null,
@@ -503,21 +503,9 @@ export async function decodeSharedBouquetToken(
   return { seed, selection, card };
 }
 
-// === LEGACY QUERY PARAM CODECS (BACKWARD COMPATIBILITY) ===
+// === LEGACY QUERY PARAM DECODERS (BACKWARD COMPATIBILITY) ===
 
-export function encodeGiftCard(card: GiftCardData): string {
-  const clean = normalizeGiftCard(card);
-  if (!hasGiftCardContent(clean)) return "";
-  const compact: Record<string, string> = {};
-  if (clean.to) compact.t = clean.to;
-  if (clean.from) compact.f = clean.from;
-  if (clean.msg) compact.m = clean.msg;
-  const json = JSON.stringify(compact);
-  const bytes = new TextEncoder().encode(json);
-  return bytesToBase64Url(bytes);
-}
-
-export function decodeGiftCard(encoded: string): GiftCardData | null {
+function decodeGiftCard(encoded: string): GiftCardData | null {
   if (!encoded) return null;
   const bytes = base64UrlToBytes(encoded);
   if (!bytes) return null;
@@ -551,7 +539,7 @@ export function decodeGiftCard(encoded: string): GiftCardData | null {
   }
 }
 
-export function parseGiftCardFromSearch(search: string): GiftCardData | null {
+function parseGiftCardFromSearch(search: string): GiftCardData | null {
   const params = new URLSearchParams(search);
   const encoded = params.get(GIFT_CARD_QUERY_PARAM);
   if (encoded) {

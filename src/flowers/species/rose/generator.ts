@@ -6,17 +6,13 @@ import type {
   FlowerGenerator,
   FlowerMap,
   FlowerPreset,
-  FlowerRenderLayer,
   PetalParameters,
   Point,
 } from "../../core/types.ts";
 import {
   calculateRoseCrownRadius,
   ROSE_WHORL_COUNTS,
-  ROSE_WHORL_MAX_INDEX,
 } from "./geometry.ts";
-
-const SIZE = 1000;
 
 const ROSE_PRESET: FlowerPreset = normalizeFlowerPreset(rawPreset, "rose");
 
@@ -30,7 +26,7 @@ const WHORL_SPECS = [
   { lengthMin: 76, lengthMax: 90, widthMin: 42, widthMax: 50, originRx: 4, originRy: 4, depth: 1.0 },
 ] as const;
 
-export function createRoseMap(
+function createRoseMap(
   seed: number,
   preset: FlowerPreset = ROSE_PRESET,
 ): FlowerMap {
@@ -126,102 +122,15 @@ export function createRoseMap(
   };
 }
 
-function drawRoseLayer(
-  context: CanvasRenderingContext2D,
-  map: FlowerMap,
-  layer: FlowerRenderLayer,
-  scale: number,
-): void {
-  if (layer === "stem" || layer === "all") {
-    context.save();
-    context.strokeStyle = map.stem.color;
-    context.lineWidth = map.stem.width * scale;
-    context.lineCap = "round";
-    context.beginPath();
-    context.moveTo(map.stem.start.x * scale, map.stem.start.y * scale);
-    context.bezierCurveTo(
-      map.stem.control1.x * scale,
-      map.stem.control1.y * scale,
-      map.stem.control2.x * scale,
-      map.stem.control2.y * scale,
-      map.stem.end.x * scale,
-      map.stem.end.y * scale,
-    );
-    context.stroke();
-    context.restore();
-  }
-
-  if (layer === "petals" || layer === "all") {
-    for (const petal of map.petals) {
-      if (petal.visible === false) continue;
-      const whorlT = (petal.whorl ?? 0) / ROSE_WHORL_MAX_INDEX;
-      context.save();
-      context.translate(petal.center.x * scale, petal.center.y * scale);
-      context.rotate(petal.angle);
-      const length = petal.length * scale;
-      const width = petal.width * scale;
-      const gradient = context.createLinearGradient(0, 0, length, 0);
-      gradient.addColorStop(
-        0,
-        whorlT >= 0.45
-          ? (map.petalThroatColor ?? "#c72a58")
-          : (map.petalBaseColor ?? "#f55b78"),
-      );
-      gradient.addColorStop(
-        0.65,
-        whorlT >= 0.45
-          ? (map.petalBaseColor ?? "#f55b78")
-          : (map.petalColor ?? "#f28ab8"),
-      );
-      gradient.addColorStop(1, map.petalTipColor ?? "#ffd1e6");
-      context.fillStyle = gradient;
-      context.beginPath();
-      context.moveTo(0, 0);
-      context.quadraticCurveTo(length * 0.52, -width * 0.58, length, 0);
-      context.quadraticCurveTo(length * 0.52, width * 0.58, 0, 0);
-      context.fill();
-      context.restore();
-    }
-  }
-
-  if (layer === "center" || layer === "all") {
-    context.save();
-    context.fillStyle = map.petalBaseColor ?? "#f55b78";
-    context.beginPath();
-    context.arc(map.center.x * scale, map.center.y * scale, 18 * scale, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
-  }
-}
-
-export function renderRose(
-  map: FlowerMap,
-  size = SIZE,
-  layer: FlowerRenderLayer = "all",
-): ImageData {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("Unable to create the garden rose canvas context.");
-  }
-  drawRoseLayer(context, map, layer, size / SIZE);
-  return context.getImageData(0, 0, size, size);
-}
-
 export const roseGenerator: FlowerGenerator = {
   type: "rose",
   bouquetProfile: {
     scale: 0.96,
     role: "hero",
     visualWeight: 3,
-    spacingMultiplier: 1.10,
+    spacingMultiplier: 1.1,
     heightOffset: -0.36,
   },
-  bouquetCenterScale: 0.85,
   calculateCrownRadius: calculateRoseCrownRadius,
   createMap: createRoseMap,
-  render: (map, size) => renderRose(map, size, "all"),
-  renderLayer: (map, layer, size) => renderRose(map, size, layer),
 };

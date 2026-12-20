@@ -6,7 +6,6 @@ import type {
   FlowerGenerator,
   FlowerMap,
   FlowerPreset,
-  FlowerRenderLayer,
   PetalParameters,
   Point,
 } from "../../core/types.ts";
@@ -14,8 +13,6 @@ import {
   calculateGypsophilaCrownRadius,
   computeGypsophilaBranchletTip,
 } from "./geometry.ts";
-
-const SIZE = 1000;
 
 const GYPSOPHILA_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
@@ -25,7 +22,7 @@ const GYPSOPHILA_PRESET: FlowerPreset = normalizeFlowerPreset(
 /** 7 dichasial pairs (2 apical + 4 upper-mid + 4 mid + 4 outer skirt = 14 branchlet florets). */
 const DICHASIAL_PAIR_TIERS = [0, 1, 1, 2, 2, 3, 3] as const;
 
-export function createGypsophilaMap(
+function createGypsophilaMap(
   seed: number,
   preset: FlowerPreset = GYPSOPHILA_PRESET,
 ): FlowerMap {
@@ -138,149 +135,6 @@ export function createGypsophilaMap(
   };
 }
 
-function drawGypsophilaFloret2D(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  radius: number,
-  rotation: number,
-  map: FlowerMap,
-): void {
-  context.save();
-  context.translate(x, y);
-  context.rotate(rotation);
-
-  // Outer 5-lobed starry white/blush rosette
-  const gradient = context.createRadialGradient(0, 0, radius * 0.1, 0, 0, radius);
-  gradient.addColorStop(0, map.petalThroatColor ?? "#e5ecc6");
-  gradient.addColorStop(0.32, map.petalBaseColor ?? "#edefe8");
-  gradient.addColorStop(0.75, map.petalColor ?? "#fcfcfa");
-  gradient.addColorStop(1, map.petalTipColor ?? "#ffffff");
-  context.fillStyle = gradient;
-
-  for (let lobe = 0; lobe < 5; lobe += 1) {
-    const angle = (lobe * Math.PI * 2) / 5;
-    context.save();
-    context.rotate(angle);
-    context.beginPath();
-    context.ellipse(radius * 0.52, 0, radius * 0.5, radius * 0.34, 0, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
-  }
-
-  // Inner double-whorl floret puff
-  context.fillStyle = map.petalTipColor ?? "#ffffff";
-  context.beginPath();
-  context.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
-  context.fill();
-
-  context.restore();
-}
-
-function drawGypsophilaLayer(
-  context: CanvasRenderingContext2D,
-  map: FlowerMap,
-  layer: FlowerRenderLayer,
-  scale: number,
-): void {
-  if (layer === "stem" || layer === "all") {
-    context.save();
-    context.strokeStyle = map.stem.color;
-    context.lineCap = "round";
-
-    // Main stem
-    context.lineWidth = map.stem.width * scale;
-    context.beginPath();
-    context.moveTo(map.stem.start.x * scale, map.stem.start.y * scale);
-    context.bezierCurveTo(
-      map.stem.control1.x * scale,
-      map.stem.control1.y * scale,
-      map.stem.control2.x * scale,
-      map.stem.control2.y * scale,
-      map.stem.end.x * scale,
-      map.stem.end.y * scale,
-    );
-    context.stroke();
-
-    // Branching filiform pedicels fanning from stem neck to each floret tip
-    context.lineWidth = Math.max(2, map.stem.width * 0.34) * scale;
-    for (const petal of map.petals) {
-      if (petal.visible === false) continue;
-      const midX = (map.center.x + petal.center.x) * 0.5;
-      const midY = (map.center.y + petal.center.y) * 0.5 + 14;
-      context.beginPath();
-      context.moveTo(map.center.x * scale, (map.center.y + 12) * scale);
-      context.quadraticCurveTo(
-        midX * scale,
-        midY * scale,
-        petal.center.x * scale,
-        petal.center.y * scale,
-      );
-      context.stroke();
-    }
-    context.restore();
-  }
-
-  if (layer === "petals" || layer === "all") {
-    const sorted = [...map.petals].sort((a, b) => a.depth - b.depth);
-    for (const petal of sorted) {
-      if (petal.visible === false) continue;
-      drawGypsophilaFloret2D(
-        context,
-        petal.center.x * scale,
-        petal.center.y * scale,
-        petal.width * 0.54 * scale,
-        petal.angle + petal.noiseOffset,
-        map,
-      );
-    }
-  }
-
-  if (layer === "center" || layer === "all") {
-    const stamenColor = map.centerProfile?.stamenColors[0] ?? "#e8ce6b";
-    const calyxStripeColor = map.petalSpotColor ?? "#354f38";
-    for (const petal of map.petals) {
-      if (petal.visible === false) continue;
-      const cx = petal.center.x * scale;
-      const cy = petal.center.y * scale;
-      context.save();
-      // Subtle calyx shadow base & bright micro-stamen center
-      context.fillStyle = calyxStripeColor;
-      context.beginPath();
-      context.arc(cx, cy + 2 * scale, 4.2 * scale, 0, Math.PI * 2);
-      context.fill();
-
-      context.fillStyle = stamenColor;
-      context.beginPath();
-      context.arc(cx, cy, 3.2 * scale, 0, Math.PI * 2);
-      context.fill();
-      context.restore();
-    }
-  }
-}
-
-export function renderGypsophila(
-  map: FlowerMap,
-  size = SIZE,
-  layer: FlowerRenderLayer = "all",
-): ImageData {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("Unable to create the gypsophila canvas context.");
-  }
-  if (layer === "all") {
-    context.fillStyle = "#000";
-    context.fillRect(0, 0, size, size);
-  } else {
-    context.clearRect(0, 0, size, size);
-  }
-  drawGypsophilaLayer(context, map, layer, size / SIZE);
-  return context.getImageData(0, 0, size, size);
-}
-
 export const gypsophilaGenerator: FlowerGenerator = {
   type: "gypsophila",
   bouquetProfile: {
@@ -290,9 +144,6 @@ export const gypsophilaGenerator: FlowerGenerator = {
     spacingMultiplier: 1.12,
     heightOffset: 0.06,
   },
-  bouquetCenterScale: 0.9,
   calculateCrownRadius: calculateGypsophilaCrownRadius,
   createMap: createGypsophilaMap,
-  render: (map, size) => renderGypsophila(map, size, "all"),
-  renderLayer: (map, layer, size) => renderGypsophila(map, size, layer),
 };

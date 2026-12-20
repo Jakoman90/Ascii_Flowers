@@ -17,7 +17,6 @@ import { getFlowerModule } from "../flowers/catalog.ts";
 import type {
   Flower3DBuilder,
   FlowerMap,
-  PetalGeometryProfile,
   Point,
 } from "../flowers/core/types.ts";
 import { createBouquetRibbon } from "./bouquetRibbon.ts";
@@ -25,17 +24,10 @@ import {
   BOUQUET_BASE_HEIGHT,
   BOUQUET_CENTER_X,
   BOUQUET_CENTER_Y,
-  computePetalVertices,
-  computePetalVerticesForProfile,
-  createGenericCenter,
-  createGenericPetal,
   THREECurve,
   WORLD_SCALE,
   worldPoint,
 } from "./threeHelpers.ts";
-
-export { computePetalVertices, computePetalVerticesForProfile };
-export type { PetalGeometryProfile };
 
 function computeHeadOutwardTilt(
   map: FlowerMap,
@@ -60,7 +52,7 @@ function computeHeadOutwardTilt(
 
 function createBouquetStemCurve(
   map: FlowerMap,
-  builder: Flower3DBuilder | undefined,
+  builder: Flower3DBuilder,
   speciesScale: number,
 ): THREECurve {
   const { radialX, radialZ, radialDistance, outwardTilt } =
@@ -72,7 +64,7 @@ function createBouquetStemCurve(
   const headZ = radialZ * WORLD_SCALE;
 
   // Attach along the tilted underside axis (-Y of the rotated head)
-  const neckOffset = builder ? builder.getNeckOffset(speciesScale) : 0.28;
+  const neckOffset = builder.getNeckOffset(speciesScale);
   const start = new Vector3(
     headX - dirX * Math.sin(outwardTilt) * neckOffset,
     headY - Math.cos(outwardTilt) * neckOffset,
@@ -106,10 +98,11 @@ function measureBundleRadiusAtY(flowers: readonly FlowerMap[], targetY: number):
   const samples = 24;
   for (const flower of flowers) {
     const builder = getFlowerModule(flower.type)?.scene3d;
+    if (!builder) continue;
     const avgPetal =
       flower.petals.reduce((sum, petal) => sum + petal.length, 0) /
       Math.max(1, flower.petals.length);
-    const speciesScale = avgPetal / (builder?.referencePetalLength ?? 230);
+    const speciesScale = avgPetal / builder.referencePetalLength;
     const curve = createBouquetStemCurve(flower, builder, speciesScale);
     const tubeRadius = flower.stem.width * WORLD_SCALE * 0.34;
     const zOffset = flower.sceneOffset?.z ?? 0;
@@ -134,7 +127,7 @@ function measureBundleRadiusAtY(flowers: readonly FlowerMap[], targetY: number):
 function createStem(
   map: FlowerMap,
   isBouquet: boolean,
-  builder: Flower3DBuilder | undefined,
+  builder: Flower3DBuilder,
   speciesScale: number,
 ): Mesh {
   const { stem } = map;
@@ -144,7 +137,7 @@ function createStem(
   } else {
     const point = (value: Point) => worldPoint(value, map.depth * 0.08);
     const startPoint = point(stem.start);
-    if (builder?.overrideSingleStemStartY) {
+    if (builder.overrideSingleStemStartY) {
       startPoint.y =
         (500 - map.center.y) * WORLD_SCALE - builder.getNeckOffset(speciesScale);
     }
@@ -169,40 +162,23 @@ function createStem(
   );
 }
 
-export interface FlowerSceneRecord {
-  flowerIndex: number;
-  flower: FlowerMap;
-  group: Group;
-  head: Group;
-  petalMeshes: Mesh[];
-  centerMesh: Mesh;
-}
-
-export interface BouquetScene {
-  group: Group;
-  records: FlowerSceneRecord[];
-}
-
-export function createFlower(
-  map: FlowerMap,
-  isBouquet: boolean,
-  flowerIndex = 0,
-  onRecord?: (record: FlowerSceneRecord) => void,
-  geometryProfile: PetalGeometryProfile = "current",
-): Group {
+function createFlower(map: FlowerMap, isBouquet: boolean): Group {
   const group = new Group();
   const builder = getFlowerModule(map.type)?.scene3d;
+  if (!builder) {
+    throw new Error(`Unknown flower species "${map.type}".`);
+  }
+
   const averagePetalLength =
     map.petals.reduce((sum, petal) => sum + petal.length, 0) /
     Math.max(1, map.petals.length);
-  const speciesScale =
-    averagePetalLength / (builder?.referencePetalLength ?? 230);
+  const speciesScale = averagePetalLength / builder.referencePetalLength;
 
   if (map.sceneOffset) {
     group.position.z = map.sceneOffset.z;
   }
 
-  builder?.createLeaves?.(group, map, speciesScale, isBouquet);
+  builder.createLeaves?.(group, map, speciesScale, isBouquet);
   group.add(createStem(map, isBouquet, builder, speciesScale));
 
   const head = new Group();
@@ -221,7 +197,6 @@ export function createFlower(
   const tiltScale = TILT_SCALE * (map.sceneOffset?.tiltScale ?? 1);
 
   head.rotation.x = (radialZ / Math.max(radialDistance, 1)) * outwardTilt;
-  // Solution 2: Apply calculated gear-mesh roll angle
   head.rotation.y =
     map.sceneOffset?.rollAngle ?? Math.cos(map.seed * 0.11) * 0.18;
   head.rotation.z = (-radialX / Math.max(radialDistance, 1)) * outwardTilt;
@@ -232,56 +207,20 @@ export function createFlower(
     head.rotation.z -= repulsionX * REPULSION_TILT * tiltScale;
   }
 
-  let petalMeshes: Mesh[];
-  if (builder) {
-    petalMeshes = builder.createPetals(head, map, geometryProfile);
-  } else {
-    petalMeshes = [];
-    for (const petal of map.petals) {
-      if (petal.visible === false) {
-        continue;
-      }
-      const petalMesh = createGenericPetal(petal, map, geometryProfile);
-      head.add(petalMesh);
-      petalMeshes.push(petalMesh);
-    }
-  }
-
-  const centerMesh = builder
-    ? builder.createCenter(head, map, speciesScale)
-    : createGenericCenter(head, map, speciesScale);
+  builder.createPetals(head, map);
+  builder.createCenter(head, map, speciesScale);
 
   group.add(head);
-  onRecord?.({
-    flowerIndex,
-    flower: map,
-    group,
-    head,
-    petalMeshes,
-    centerMesh,
-  });
   return group;
 }
 
-export function buildBouquetScene(
-  map: FlowerMap,
-  geometryProfile: PetalGeometryProfile = "current",
-): BouquetScene {
+export function buildBouquetScene(map: FlowerMap): Group {
   const group = new Group();
-  const records: FlowerSceneRecord[] = [];
   const isBouquet = Boolean(map.bouquet);
-
   const flowers = map.bouquet ?? [map];
-  for (const [flowerIndex, flower] of flowers.entries()) {
-    group.add(
-      createFlower(
-        flower,
-        isBouquet,
-        flowerIndex,
-        (record) => records.push(record),
-        geometryProfile,
-      ),
-    );
+
+  for (const flower of flowers) {
+    group.add(createFlower(flower, isBouquet));
   }
 
   if (isBouquet && flowers.length > 0) {
@@ -291,5 +230,5 @@ export function buildBouquetScene(
   }
 
   group.updateMatrixWorld(true);
-  return { group, records };
+  return group;
 }

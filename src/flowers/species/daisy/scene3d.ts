@@ -10,20 +10,18 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  SRGBColorSpace,
 } from "three";
 import {
   buildBotanicalPetalMesh,
-  clamp01,
   finalizeCanvasTexture,
   smoothRange,
+  writeLinearColorToRgba,
   smoothstep,
 } from "../../../rendering/threeHelpers.ts";
 import { SeededRandom } from "../../core/random.ts";
 import type {
   Flower3DBuilder,
   FlowerMap,
-  PetalGeometryProfile,
   PetalParameters,
 } from "../../core/types.ts";
 import {
@@ -53,7 +51,6 @@ export function createDaisyPetalTexture(map: FlowerMap): CanvasTexture {
 
   const image = context.createImageData(size, size);
   const working = new Color();
-  const srgbOut = new Color();
 
   for (let y = 0; y < size; y += 1) {
     const axial = y / (size - 1);
@@ -97,12 +94,7 @@ export function createDaisyPetalTexture(map: FlowerMap): CanvasTexture {
         smoothRange(0.84, 0.99, axial) * Math.exp(-((absAcross / 0.2) ** 2));
       working.lerp(tipColor, apexNotchMask * 0.35);
 
-      working.getRGB(srgbOut, SRGBColorSpace);
-      const offset = (y * size + x) * 4;
-      image.data[offset] = Math.round(clamp01(srgbOut.r) * 255);
-      image.data[offset + 1] = Math.round(clamp01(srgbOut.g) * 255);
-      image.data[offset + 2] = Math.round(clamp01(srgbOut.b) * 255);
-      image.data[offset + 3] = 255;
+      writeLinearColorToRgba(image.data, (y * size + x) * 4, working);
     }
   }
   context.putImageData(image, 0, 0);
@@ -357,11 +349,7 @@ export const daisy3DBuilder: Flower3DBuilder = {
       }
     }
   },
-  createPetals(
-    head: Group,
-    map: FlowerMap,
-    _geometryProfile: PetalGeometryProfile,
-  ): Mesh[] {
+  createPetals(head: Group, map: FlowerMap): Mesh[] {
     const petalMeshes: Mesh[] = [];
     const texture = createDaisyPetalTexture(map);
     for (const [petalIndex, petal] of map.petals.entries()) {

@@ -1,15 +1,14 @@
 import {
   BOUQUET_SELECTION_QUERY_PARAM,
   DEFAULT_BOUQUET_SELECTION,
-  applyBouquetSelectionToRegistry,
   createBouquetGeneratorFromSelection,
   hasSelectedFlowers,
   loadPersistedBouquetSelection,
+  saveBouquetSelection,
   type BouquetSelection,
 } from "./flowers/bouquet/selection.ts";
 import { getFlowerModule } from "./flowers/catalog.ts";
 import { SeededRandom } from "./flowers/core/random.ts";
-import { AsciiRenderer } from "./rendering/asciiRenderer.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
 import { createBouquetPanel } from "./ui/bouquetPanel.ts";
 import { createGiftComposer, type GiftComposerController } from "./ui/giftModal.ts";
@@ -81,13 +80,13 @@ async function main(): Promise<void> {
     currentSeed = Number.isFinite(requestedSeed)
       ? requestedSeed
       : createRandomSeed();
-    currentSelection = loadPersistedBouquetSelection("");
+    currentSelection = loadPersistedBouquetSelection();
   } else {
     const urlState = await parseSharedStateFromLocation(window.location);
     if (urlState.fromUrl) {
       currentSeed = urlState.seed ?? createRandomSeed();
       currentSelection =
-        urlState.selection ?? loadPersistedBouquetSelection("");
+        urlState.selection ?? loadPersistedBouquetSelection();
       incomingGiftCard = urlState.card;
       saveActiveSharedSession({
         seed: currentSeed,
@@ -103,7 +102,7 @@ async function main(): Promise<void> {
         incomingGiftCard = sessionShared.card;
       } else {
         currentSeed = createRandomSeed();
-        currentSelection = loadPersistedBouquetSelection("");
+        currentSelection = loadPersistedBouquetSelection();
       }
     }
   }
@@ -111,10 +110,10 @@ async function main(): Promise<void> {
   const initialFlower = previewModule
     ? previewModule.generator.createMap(currentSeed)
     : createBouquetGeneratorFromSelection(
-        hasSelectedFlowers(currentSelection)
-          ? currentSelection
-          : DEFAULT_BOUQUET_SELECTION,
-      ).createMap(currentSeed);
+      hasSelectedFlowers(currentSelection)
+        ? currentSelection
+        : DEFAULT_BOUQUET_SELECTION,
+    ).createMap(currentSeed);
 
   const threeRenderer = new ThreeBouquetRenderer(initialFlower, 1024, 768);
   if (previewModule) {
@@ -124,15 +123,9 @@ async function main(): Promise<void> {
     threeRenderer.updateCamera();
   }
 
-  const displayCanvas = document.createElement("canvas");
-  const displayContext = displayCanvas.getContext("2d");
-  if (!displayContext) {
-    throw new Error("Unable to create the ASCII display canvas.");
-  }
-  const asciiRenderer = new AsciiRenderer();
-  appRoot.appendChild(displayCanvas);
+  appRoot.appendChild(threeRenderer.canvas);
 
-  // Enable interactive mouse/touch orbit & pan controls across the whole window
+  // Enable interactive mouse/touch orbit & zoom controls across the whole window
   threeRenderer.initControls(appRoot);
 
   let panelElement: HTMLElement | null = null;
@@ -155,11 +148,12 @@ async function main(): Promise<void> {
       currentSelection = selection;
       currentSeed = seed;
       clearActiveSharedSession();
-      const generator = applyBouquetSelectionToRegistry(selection);
+      saveBouquetSelection(selection);
       if (!hasSelectedFlowers(selection)) {
         return;
       }
-      const nextMap = generator.createMap(currentSeed);
+      const nextMap =
+        createBouquetGeneratorFromSelection(selection).createMap(currentSeed);
       threeRenderer.setFlowerMap(nextMap);
     };
 
@@ -237,8 +231,13 @@ async function main(): Promise<void> {
     langToggleElement = langToggle.element;
     appRoot.appendChild(langToggle.element);
 
-    // Ensure registry reflects the initial loaded bouquet state without polluting the URL
-    applyBouquetSelectionToRegistry(currentSelection);
+    const creditElement = document.createElement("span");
+    creditElement.className = "site-credit";
+    creditElement.textContent = "Made by Jakoman90";
+    appRoot.appendChild(creditElement);
+
+    // Persist initial loaded bouquet selection without polluting the URL
+    saveBouquetSelection(currentSelection);
 
     // Support pasting another compact #token link into an already-open tab
     window.addEventListener("hashchange", () => {
@@ -280,7 +279,7 @@ async function main(): Promise<void> {
         threeRenderer.defaultCameraTargetY = 0.7;
         threeRenderer.resetView();
       }
-      asciiRenderer.reconfigure({
+      threeRenderer.reconfigureAscii({
         columns: 260,
         rows: 155,
         brightnessBoost: 1.25,
@@ -299,7 +298,7 @@ async function main(): Promise<void> {
         threeRenderer.defaultCameraTargetY = 0.5;
         threeRenderer.resetView();
       }
-      asciiRenderer.reconfigure({
+      threeRenderer.reconfigureAscii({
         columns: 176,
         rows: 168,
         brightnessBoost: 1.3,
@@ -318,7 +317,7 @@ async function main(): Promise<void> {
         threeRenderer.defaultCameraTargetY = 0.7;
         threeRenderer.resetView();
       }
-      asciiRenderer.reconfigure({
+      threeRenderer.reconfigureAscii({
         columns: 196,
         rows: 118,
         brightnessBoost: 1.28,
@@ -334,16 +333,27 @@ async function main(): Promise<void> {
 
   const layout = (): void => {
     applyViewportRenderingProfile();
-    if (displayCanvas.width === 0 || displayCanvas.height === 0) return;
+    const { width: logicalW, height: logicalH } =
+      threeRenderer.getAsciiLogicalSize();
+    if (logicalW === 0 || logicalH === 0) return;
+
     const isMobile = window.innerWidth <= MOBILE_BREAKPOINT_PX;
     const widthMargin = isMobile ? 1.0 : 0.98;
     const heightMargin = isMobile ? 0.94 : 0.96;
     const fitScale = Math.min(
-      (window.innerWidth * widthMargin) / displayCanvas.width,
-      (window.innerHeight * heightMargin) / displayCanvas.height,
+      (window.innerWidth * widthMargin) / logicalW,
+      (window.innerHeight * heightMargin) / logicalH,
     );
-    displayCanvas.style.width = `${displayCanvas.width * fitScale}px`;
-    displayCanvas.style.height = `${displayCanvas.height * fitScale}px`;
+    threeRenderer.canvas.style.width = `${logicalW * fitScale}px`;
+    threeRenderer.canvas.style.height = `${logicalH * fitScale}px`;
+
+    // Keep at least 100% of the full native ASCII logical resolution, scaling up on Retina/HiDPI
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const physicalScale = Math.max(1, Math.min(2, fitScale * dpr));
+    threeRenderer.setOutputSize(
+      Math.round(logicalW * physicalScale),
+      Math.round(logicalH * physicalScale),
+    );
   };
 
   window.addEventListener("resize", layout);
@@ -361,13 +371,20 @@ async function main(): Promise<void> {
     ) {
       return;
     }
-    threeRenderer.resetView();
+    threeRenderer.resetView(false);
   });
 
   let previousTime = performance.now();
+  let rafId: number | null = null;
+
   const animate = (time: number): void => {
+    if (document.hidden) {
+      rafId = null;
+      return;
+    }
     const delta = Math.min(0.1, (time - previousTime) / 1000);
     previousTime = time;
+
     if (revealStartTime !== null) {
       const t = Math.min(1, (time - revealStartTime) / REVEAL_DURATION_MS);
       revealProgress = 1 - (1 - t) ** 3;
@@ -376,22 +393,26 @@ async function main(): Promise<void> {
         revealStartTime = null;
       }
     }
-    const renderBuffer = threeRenderer.render(delta * 0.24);
-    const asciiCanvas = asciiRenderer.render(renderBuffer, revealProgress);
-    if (
-      displayCanvas.width !== asciiCanvas.width ||
-      displayCanvas.height !== asciiCanvas.height
-    ) {
-      displayCanvas.width = asciiCanvas.width;
-      displayCanvas.height = asciiCanvas.height;
-      layout();
+
+    const occludedByEnvelope = Boolean(
+      giftOverlay && giftOverlay.isEnvelopeClosed(),
+    );
+    if (!occludedByEnvelope) {
+      threeRenderer.renderLiveAscii(delta, revealProgress, 0.24);
     }
-    displayContext.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
-    displayContext.drawImage(asciiCanvas, 0, 0);
-    requestAnimationFrame(animate);
+
+    rafId = requestAnimationFrame(animate);
   };
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && rafId === null) {
+      previousTime = performance.now();
+      rafId = requestAnimationFrame(animate);
+    }
+  });
+
   layout();
-  requestAnimationFrame(animate);
+  rafId = requestAnimationFrame(animate);
 }
 
 void main();

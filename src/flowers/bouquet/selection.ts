@@ -50,7 +50,7 @@ export const HERO_MAX_COUNT = 4;
 export const ADAPTIVE_MIN_FIXED_COUNT = 1;
 export const ADAPTIVE_MAX_FIXED_COUNT = 12;
 
-export const BOUQUET_SELECTION_STORAGE_KEY = "ascii-flowers.bouquet-selection.v1";
+const BOUQUET_SELECTION_STORAGE_KEY = "ascii-flowers.bouquet-selection.v1";
 export const BOUQUET_SELECTION_QUERY_PARAM = "mix";
 
 const HERO_GENERATORS: Record<HeroSpecies, FlowerGenerator> = {
@@ -292,7 +292,7 @@ export function sanitizeBouquetSelection(raw: unknown): BouquetSelection {
   };
 }
 
-export function selectionToEntries(selection: BouquetSelection): BouquetEntry[] {
+function selectionToEntries(selection: BouquetSelection): BouquetEntry[] {
   const entries: BouquetEntry[] = [];
 
   for (const species of HERO_SPECIES) {
@@ -352,53 +352,6 @@ export function createBouquetGeneratorFromSelection(
   return createMixedBouquetGenerator(entries, {
     targetRadius: TARGET_BOUQUET_RADIUS,
   });
-}
-
-export function encodeBouquetSelection(selection: BouquetSelection): string {
-  const heroParts: string[] = [];
-  for (const species of HERO_SPECIES) {
-    const item = selection.hero[species];
-    if (item.enabled && (item.count ?? 1) >= 1) {
-      heroParts.push(
-        `${species}=${clampInt(item.count ?? 1, 1, HERO_MAX_COUNT)}`,
-      );
-    }
-  }
-
-  const secondaryParts: string[] = [];
-  for (const species of SECONDARY_SPECIES) {
-    const item = selection.secondary[species];
-    if (item.enabled) {
-      const value =
-        item.count === undefined
-          ? "auto"
-          : String(
-              clampInt(item.count, ADAPTIVE_MIN_FIXED_COUNT, ADAPTIVE_MAX_FIXED_COUNT),
-            );
-      secondaryParts.push(`${species}=${value}`);
-    }
-  }
-
-  const fillerParts: string[] = [];
-  for (const species of FILLER_SPECIES) {
-    const item = selection.filler[species];
-    if (item.enabled) {
-      const value =
-        item.count === undefined
-          ? "auto"
-          : String(
-              clampInt(item.count, ADAPTIVE_MIN_FIXED_COUNT, ADAPTIVE_MAX_FIXED_COUNT),
-            );
-      fillerParts.push(`${species}=${value}`);
-    }
-  }
-
-  const segments: string[] = [];
-  if (heroParts.length > 0) segments.push(`h:${heroParts.join(",")}`);
-  if (secondaryParts.length > 0) segments.push(`s:${secondaryParts.join(",")}`);
-  if (fillerParts.length > 0) segments.push(`f:${fillerParts.join(",")}`);
-
-  return segments.length > 0 ? segments.join(";") : "empty";
 }
 
 export function decodeBouquetSelection(encoded: string): BouquetSelection | null {
@@ -498,21 +451,7 @@ export function decodeBouquetSelection(encoded: string): BouquetSelection | null
   return recognizedAnySegment ? result : null;
 }
 
-export function loadPersistedBouquetSelection(search?: string): BouquetSelection {
-  const queryString =
-    search ?? (typeof window !== "undefined" ? window.location.search : "");
-
-  if (queryString) {
-    const params = new URLSearchParams(queryString);
-    const mixParam = params.get(BOUQUET_SELECTION_QUERY_PARAM);
-    if (mixParam !== null) {
-      const decoded = decodeBouquetSelection(mixParam);
-      if (decoded) {
-        return decoded;
-      }
-    }
-  }
-
+export function loadPersistedBouquetSelection(): BouquetSelection {
   if (typeof window !== "undefined") {
     try {
       const raw = window.localStorage.getItem(BOUQUET_SELECTION_STORAGE_KEY);
@@ -532,31 +471,9 @@ export function saveBouquetSelection(selection: BouquetSelection): void {
   try {
     window.localStorage.setItem(
       BOUQUET_SELECTION_STORAGE_KEY,
-      JSON.stringify(selection),
+      JSON.stringify(sanitizeBouquetSelection(selection)),
     );
   } catch {
     // Ignore storage quota / privacy mode errors.
   }
-}
-
-let activeSelection = loadPersistedBouquetSelection();
-
-export let bouquetGenerator: FlowerGenerator = createBouquetGeneratorFromSelection(
-  hasSelectedFlowers(activeSelection) ? activeSelection : DEFAULT_BOUQUET_SELECTION,
-);
-
-export function getActiveBouquetSelection(): BouquetSelection {
-  return cloneBouquetSelection(activeSelection);
-}
-
-export function applyBouquetSelectionToRegistry(
-  selection: BouquetSelection,
-): FlowerGenerator {
-  const sanitized = sanitizeBouquetSelection(selection);
-  activeSelection = sanitized;
-  saveBouquetSelection(sanitized);
-  if (hasSelectedFlowers(sanitized)) {
-    bouquetGenerator = createBouquetGeneratorFromSelection(sanitized);
-  }
-  return bouquetGenerator;
 }

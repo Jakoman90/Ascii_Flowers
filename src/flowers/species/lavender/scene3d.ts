@@ -7,7 +7,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  SRGBColorSpace,
   TubeGeometry,
   Vector3,
 } from "three";
@@ -19,6 +18,7 @@ import {
   smoothRange,
   smoothstep,
   THREECurve,
+  writeLinearColorToRgba,
 } from "../../../rendering/threeHelpers.ts";
 import { SeededRandom } from "../../core/random.ts";
 import type {
@@ -53,7 +53,6 @@ export function createLavenderPetalTexture(map: FlowerMap): CanvasTexture {
 
   const image = context.createImageData(size, size);
   const working = new Color();
-  const srgbOut = new Color();
 
   for (let y = 0; y < size; y += 1) {
     const axial = y / (size - 1);
@@ -89,12 +88,7 @@ export function createLavenderPetalTexture(map: FlowerMap): CanvasTexture {
         (1 - smoothRange(0.32, 0.78, absAcross) * 0.4);
       working.lerp(spotColor, clamp01(baseShadow * 0.68));
 
-      working.getRGB(srgbOut, SRGBColorSpace);
-      const offset = (y * size + x) * 4;
-      image.data[offset] = Math.round(clamp01(srgbOut.r) * 255);
-      image.data[offset + 1] = Math.round(clamp01(srgbOut.g) * 255);
-      image.data[offset + 2] = Math.round(clamp01(srgbOut.b) * 255);
-      image.data[offset + 3] = 255;
+      writeLinearColorToRgba(image.data, (y * size + x) * 4, working);
     }
   }
   context.putImageData(image, 0, 0);

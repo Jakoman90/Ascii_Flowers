@@ -8,7 +8,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  SRGBColorSpace,
 } from "three";
 import type { CanvasTexture } from "three";
 import {
@@ -17,6 +16,7 @@ import {
   finalizeCanvasTexture,
   smoothRange,
   smoothstep,
+  writeLinearColorToRgba,
 } from "../../../rendering/threeHelpers.ts";
 import { SeededRandom } from "../../core/random.ts";
 import type {
@@ -49,7 +49,6 @@ export function createCraspediaPetalTexture(map: FlowerMap): CanvasTexture {
 
   const image = context.createImageData(size, size);
   const working = new Color();
-  const srgbOut = new Color();
 
   for (let y = 0; y < size; y += 1) {
     const axial = y / (size - 1);
@@ -75,12 +74,7 @@ export function createCraspediaPetalTexture(map: FlowerMap): CanvasTexture {
       const neckMask = 1 - smoothRange(0.02, 0.1, axial);
       working.lerp(coreColor, clamp01(neckMask * 0.85));
 
-      working.getRGB(srgbOut, SRGBColorSpace);
-      const offset = (y * size + x) * 4;
-      image.data[offset] = Math.round(clamp01(srgbOut.r) * 255);
-      image.data[offset + 1] = Math.round(clamp01(srgbOut.g) * 255);
-      image.data[offset + 2] = Math.round(clamp01(srgbOut.b) * 255);
-      image.data[offset + 3] = 255;
+      writeLinearColorToRgba(image.data, (y * size + x) * 4, working);
     }
   }
   context.putImageData(image, 0, 0);

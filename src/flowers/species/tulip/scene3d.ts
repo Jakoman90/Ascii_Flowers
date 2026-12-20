@@ -8,21 +8,19 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  SRGBColorSpace,
 } from "three";
 import type { CanvasTexture } from "three";
 import {
   buildBotanicalPetalMesh,
-  clamp01,
   finalizeCanvasTexture,
   smoothRange,
   smoothstep,
+  writeLinearColorToRgba,
 } from "../../../rendering/threeHelpers.ts";
 import { SeededRandom } from "../../core/random.ts";
 import type {
   Flower3DBuilder,
   FlowerMap,
-  PetalGeometryProfile,
   PetalParameters,
 } from "../../core/types.ts";
 import {
@@ -50,7 +48,6 @@ export function createTulipTepalTexture(map: FlowerMap): CanvasTexture {
 
   const image = context.createImageData(size, size);
   const working = new Color();
-  const srgbOut = new Color();
   const midribTint = mainColor.clone().lerp(new Color("#ffffff"), 0.28);
 
   for (let y = 0; y < size; y += 1) {
@@ -85,12 +82,7 @@ export function createTulipTepalTexture(map: FlowerMap): CanvasTexture {
         (1 - smoothRange(0.32, 0.68, absAcross));
       working.lerp(throatColor, Math.min(1, blotchMask * 1.1));
 
-      working.getRGB(srgbOut, SRGBColorSpace);
-      const offset = (y * size + x) * 4;
-      image.data[offset] = Math.round(clamp01(srgbOut.r) * 255);
-      image.data[offset + 1] = Math.round(clamp01(srgbOut.g) * 255);
-      image.data[offset + 2] = Math.round(clamp01(srgbOut.b) * 255);
-      image.data[offset + 3] = 255;
+      writeLinearColorToRgba(image.data, (y * size + x) * 4, working);
     }
   }
   context.putImageData(image, 0, 0);
@@ -339,11 +331,7 @@ export const tulip3DBuilder: Flower3DBuilder = {
       );
     }
   },
-  createPetals: (
-    head: Group,
-    map: FlowerMap,
-    _geometryProfile: PetalGeometryProfile,
-  ) => {
+  createPetals: (head: Group, map: FlowerMap) => {
     const petalMeshes: Mesh[] = [];
     const tulipTexture = createTulipTepalTexture(map);
     for (const [petalIndex, petal] of map.petals.entries()) {

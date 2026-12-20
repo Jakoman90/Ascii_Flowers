@@ -8,18 +8,17 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  SRGBColorSpace,
   TubeGeometry,
   Vector3,
 } from "three";
 import type { CanvasTexture } from "three";
 import {
   buildBotanicalPetalMesh,
-  clamp01,
   finalizeCanvasTexture,
   smoothRange,
   smoothstep,
   THREECurve,
+  writeLinearColorToRgba,
 } from "../../../rendering/threeHelpers.ts";
 import { SeededRandom } from "../../core/random.ts";
 import type {
@@ -52,7 +51,6 @@ export function createLilyTepalTexture(map: FlowerMap): CanvasTexture {
 
   const image = context.createImageData(size, size);
   const working = new Color();
-  const srgbOut = new Color();
   const midribTint = baseColor.clone().lerp(new Color("#ffffff"), 0.28);
 
   for (let y = 0; y < size; y += 1) {
@@ -90,12 +88,7 @@ export function createLilyTepalTexture(map: FlowerMap): CanvasTexture {
         (1 - smoothRange(0.12, 0.44, absAcross));
       working.lerp(throatColor, Math.min(1, throatMask * 1.1));
 
-      working.getRGB(srgbOut, SRGBColorSpace);
-      const offset = (y * size + x) * 4;
-      image.data[offset] = Math.round(clamp01(srgbOut.r) * 255);
-      image.data[offset + 1] = Math.round(clamp01(srgbOut.g) * 255);
-      image.data[offset + 2] = Math.round(clamp01(srgbOut.b) * 255);
-      image.data[offset + 3] = 255;
+      writeLinearColorToRgba(image.data, (y * size + x) * 4, working);
     }
   }
   context.putImageData(image, 0, 0);

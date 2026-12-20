@@ -6,17 +6,13 @@ import type {
   FlowerGenerator,
   FlowerMap,
   FlowerPreset,
-  FlowerRenderLayer,
   PetalParameters,
   Point,
 } from "../../core/types.ts";
 import {
   calculatePeonyCrownRadius,
   PEONY_WHORL_COUNTS,
-  PEONY_WHORL_MAX_INDEX,
 } from "./geometry.ts";
-
-const SIZE = 1000;
 
 const PEONY_PRESET: FlowerPreset = normalizeFlowerPreset(rawPreset, "peony");
 
@@ -27,7 +23,7 @@ const WHORL_SPECS = [
   { lengthMin: 122, lengthMax: 142, widthMin: 50, widthMax: 64, originRx: 10, originRy: 9, depth: 1.0 },
 ] as const;
 
-export function createPeonyMap(
+function createPeonyMap(
   seed: number,
   preset: FlowerPreset = PEONY_PRESET,
 ): FlowerMap {
@@ -123,219 +119,15 @@ export function createPeonyMap(
   };
 }
 
-function drawPeonyStem2D(context: CanvasRenderingContext2D, map: FlowerMap): void {
-  const { stem } = map;
-  context.lineCap = "round";
-  context.strokeStyle = stem.color;
-  context.lineWidth = stem.width;
-  context.beginPath();
-  context.moveTo(stem.start.x, stem.start.y);
-  context.bezierCurveTo(
-    stem.control1.x,
-    stem.control1.y,
-    stem.control2.x,
-    stem.control2.y,
-    stem.end.x,
-    stem.end.y,
-  );
-  context.stroke();
-
-  // Compound ternate-style glossy dark green leaflets
-  context.fillStyle = "#265728";
-  for (const side of [-1, 1]) {
-    for (const [offsetY, reach, angleBias] of [
-      [215, 165, -0.25],
-      [265, 145, 0.15],
-    ] as const) {
-      context.save();
-      context.translate(map.center.x, map.center.y + offsetY);
-      context.rotate(side * angleBias);
-      context.beginPath();
-      context.moveTo(0, 0);
-      context.bezierCurveTo(
-        side * reach * 0.35,
-        -38,
-        side * reach * 0.78,
-        -28,
-        side * reach,
-        8,
-      );
-      context.bezierCurveTo(
-        side * reach * 0.68,
-        42,
-        side * reach * 0.28,
-        34,
-        0,
-        14,
-      );
-      context.closePath();
-      context.fill();
-      context.restore();
-    }
-  }
-}
-
-function drawPeonyPetal2D(
-  context: CanvasRenderingContext2D,
-  petal: PetalParameters,
-  map: FlowerMap,
-): void {
-  const whorlT = (petal.whorl ?? 0) / PEONY_WHORL_MAX_INDEX;
-  const halfWidth = petal.width * (1.04 - 0.12 * whorlT);
-  context.save();
-  context.translate(petal.center.x, petal.center.y);
-  context.rotate(petal.angle);
-
-  const gradient = context.createLinearGradient(0, 0, petal.length, 0);
-  gradient.addColorStop(0, map.petalThroatColor ?? "#7d1026");
-  gradient.addColorStop(0.2, map.petalBaseColor ?? "#b8293d");
-  gradient.addColorStop(0.68, map.petalColor ?? "#f5c49b");
-  gradient.addColorStop(1, map.petalTipColor ?? "#fdf0e2");
-
-  context.fillStyle = gradient;
-  context.beginPath();
-  context.moveTo(0, -halfWidth * 0.18);
-  context.bezierCurveTo(
-    petal.length * 0.34,
-    -halfWidth * 1.06,
-    petal.length * 0.84,
-    -halfWidth * 1.02,
-    petal.length * 0.98,
-    -halfWidth * 0.22,
-  );
-  context.quadraticCurveTo(
-    petal.length * 0.92,
-    0,
-    petal.length * 0.98,
-    halfWidth * 0.22,
-  );
-  context.bezierCurveTo(
-    petal.length * 0.84,
-    halfWidth * 1.02,
-    petal.length * 0.34,
-    halfWidth * 1.06,
-    0,
-    halfWidth * 0.18,
-  );
-  context.closePath();
-  context.fill();
-
-  // Subtle radial silky creases
-  context.strokeStyle = map.petalSpotColor ?? "#d96e68";
-  context.globalAlpha = 0.28;
-  context.lineWidth = 2;
-  for (const spread of [-0.4, -0.15, 0.15, 0.4]) {
-    context.beginPath();
-    context.moveTo(petal.length * 0.1, spread * halfWidth * 0.2);
-    context.lineTo(petal.length * 0.82, spread * halfWidth * 0.72);
-    context.stroke();
-  }
-  context.globalAlpha = 1;
-  context.restore();
-}
-
-function drawPeonyCenter2D(context: CanvasRenderingContext2D, map: FlowerMap): void {
-  const { center, centerProfile } = map;
-  const coreColor = centerProfile?.color ?? "#5f7a32";
-  const stamenColor = centerProfile?.stamenColors[0] ?? "#f5b81d";
-  const stigmaColor = map.stigmaColor ?? "#b8143a";
-
-  // Dense golden stamen boss
-  const stamenCount = 36;
-  for (let index = 0; index < stamenCount; index += 1) {
-    const ring = index % 2;
-    const angle = (index * Math.PI * 2) / stamenCount + ring * 0.12;
-    const reach = ring === 0 ? 34 : 52;
-    const tipX = center.x + Math.cos(angle) * reach;
-    const tipY = center.y + Math.sin(angle) * (reach * 0.88);
-
-    context.strokeStyle = stamenColor;
-    context.lineWidth = 3.2;
-    context.lineCap = "round";
-    context.beginPath();
-    context.moveTo(center.x, center.y);
-    context.lineTo(tipX, tipY);
-    context.stroke();
-
-    context.fillStyle = stamenColor;
-    context.beginPath();
-    context.arc(tipX, tipY, 4.4, 0, Math.PI * 2);
-    context.fill();
-  }
-
-  // 4 green carpels with crimson recurved stigmas
-  for (let carpel = 0; carpel < 4; carpel += 1) {
-    const angle = (carpel * Math.PI) / 2 + 0.4;
-    const cx = center.x + Math.cos(angle) * 11;
-    const cy = center.y + Math.sin(angle) * 10;
-    context.fillStyle = coreColor;
-    context.beginPath();
-    context.arc(cx, cy, 9, 0, Math.PI * 2);
-    context.fill();
-
-    context.fillStyle = stigmaColor;
-    context.beginPath();
-    context.arc(cx + Math.cos(angle) * 3, cy + Math.sin(angle) * 3 - 2, 4.5, 0, Math.PI * 2);
-    context.fill();
-  }
-}
-
-export function renderPeony(
-  map: FlowerMap,
-  size = SIZE,
-  layer: FlowerRenderLayer = "all",
-): ImageData {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("Unable to create the peony canvas context.");
-  }
-  if (layer === "all") {
-    context.fillStyle = "#000";
-    context.fillRect(0, 0, size, size);
-  } else {
-    context.clearRect(0, 0, size, size);
-  }
-
-  context.scale(size / SIZE, size / SIZE);
-  if (layer === "stem" || layer === "all") {
-    drawPeonyStem2D(context, map);
-  }
-  if (layer === "petals" || layer === "all") {
-    // Draw outer whorls first so inner ruffled whorls overlap naturally
-    for (let whorl = 0; whorl <= PEONY_WHORL_MAX_INDEX; whorl += 1) {
-      for (const petal of map.petals) {
-        if (petal.visible === false || (petal.whorl ?? 0) !== whorl) {
-          continue;
-        }
-        drawPeonyPetal2D(context, petal, map);
-      }
-    }
-  }
-  if (layer === "center" || layer === "all") {
-    drawPeonyCenter2D(context, map);
-  }
-  return context.getImageData(0, 0, size, size);
-}
-
 export const peonyGenerator: FlowerGenerator = {
   type: "peony",
   bouquetProfile: {
     scale: 0.86,
     role: "hero",
     visualWeight: 3,
-    spacingMultiplier: 1.20,
+    spacingMultiplier: 1.2,
     heightOffset: 0.1,
   },
-  bouquetCenterScale: 0.85,
   calculateCrownRadius: calculatePeonyCrownRadius,
   createMap: (seed: number) => createPeonyMap(seed, PEONY_PRESET),
-  render: renderPeony,
-  renderLayer: (
-    map: FlowerMap,
-    layer: FlowerRenderLayer,
-    size?: number,
-  ) => renderPeony(map, size, layer),
 };

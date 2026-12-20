@@ -1548,7 +1548,7 @@ canvas {
   .gift-bar {
     left: 50%;
     right: auto;
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
     padding: 4px;
     border-radius: var(--radius-panel);
@@ -1686,6 +1686,30 @@ canvas {
 
   .gift-note__message {
     font-size: 20px;
+  }
+}
+
+.site-credit {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 5;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: rgba(181, 170, 156, 0.34);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 768px) {
+  .site-credit {
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    font-size: 9.5px;
   }
 }
 

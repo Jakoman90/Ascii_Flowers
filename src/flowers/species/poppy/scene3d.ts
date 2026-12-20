@@ -9,7 +9,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  SRGBColorSpace,
   TubeGeometry,
   Vector3,
 } from "three";
@@ -17,16 +16,15 @@ import { SeededRandom } from "../../core/random.ts";
 import type {
   Flower3DBuilder,
   FlowerMap,
-  PetalGeometryProfile,
   PetalParameters,
 } from "../../core/types.ts";
 import {
   buildBotanicalPetalMesh,
-  clamp01,
   finalizeCanvasTexture,
   smoothRange,
   smoothstep,
   THREECurve,
+  writeLinearColorToRgba,
 } from "../../../rendering/threeHelpers.ts";
 import {
   computePoppyPetalLocalPoint,
@@ -54,7 +52,6 @@ export function createPoppyPetalTexture(map: FlowerMap): CanvasTexture {
 
   const image = context.createImageData(size, size);
   const working = new Color();
-  const srgbOut = new Color();
 
   for (let y = 0; y < size; y += 1) {
     const axial = y / (size - 1);
@@ -99,12 +96,7 @@ export function createPoppyPetalTexture(map: FlowerMap): CanvasTexture {
         (1 - smoothRange(0.16, 0.44, absAcross));
       working.lerp(throatColor, throatMask * 0.82);
 
-      working.getRGB(srgbOut, SRGBColorSpace);
-      const offset = (y * size + x) * 4;
-      image.data[offset] = Math.round(clamp01(srgbOut.r) * 255);
-      image.data[offset + 1] = Math.round(clamp01(srgbOut.g) * 255);
-      image.data[offset + 2] = Math.round(clamp01(srgbOut.b) * 255);
-      image.data[offset + 3] = 255;
+      writeLinearColorToRgba(image.data, (y * size + x) * 4, working);
     }
   }
   context.putImageData(image, 0, 0);
@@ -353,11 +345,7 @@ export const poppy3DBuilder: Flower3DBuilder = {
       }
     }
   },
-  createPetals: (
-    head: Group,
-    map: FlowerMap,
-    _geometryProfile: PetalGeometryProfile,
-  ) => {
+  createPetals: (head: Group, map: FlowerMap) => {
     const poppyTexture = createPoppyPetalTexture(map);
     const petalMeshes: Mesh[] = [];
     for (const [petalIndex, petal] of map.petals.entries()) {

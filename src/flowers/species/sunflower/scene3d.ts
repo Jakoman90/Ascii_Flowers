@@ -10,7 +10,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  SRGBColorSpace,
 } from "three";
 import { SeededRandom } from "../../core/random.ts";
 import type {
@@ -20,10 +19,10 @@ import type {
 } from "../../core/types.ts";
 import {
   buildBotanicalPetalMesh,
-  clamp01,
   finalizeCanvasTexture,
   smoothRange,
   smoothstep,
+  writeLinearColorToRgba,
 } from "../../../rendering/threeHelpers.ts";
 import {
   computeSunflowerPetalLocalPoint,
@@ -50,7 +49,6 @@ export function createSunflowerPetalTexture(map: FlowerMap): CanvasTexture {
 
   const image = context.createImageData(size, size);
   const working = new Color();
-  const srgbOut = new Color();
 
   for (let y = 0; y < size; y += 1) {
     const axial = y / (size - 1);
@@ -79,12 +77,7 @@ export function createSunflowerPetalTexture(map: FlowerMap): CanvasTexture {
         (1 - smoothRange(0.62, 0.9, axial));
       working.lerp(veinColor, veinMask * 0.32);
 
-      working.getRGB(srgbOut, SRGBColorSpace);
-      const offset = (y * size + x) * 4;
-      image.data[offset] = Math.round(clamp01(srgbOut.r) * 255);
-      image.data[offset + 1] = Math.round(clamp01(srgbOut.g) * 255);
-      image.data[offset + 2] = Math.round(clamp01(srgbOut.b) * 255);
-      image.data[offset + 3] = 255;
+      writeLinearColorToRgba(image.data, (y * size + x) * 4, working);
     }
   }
   context.putImageData(image, 0, 0);
