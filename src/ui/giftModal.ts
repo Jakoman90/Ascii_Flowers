@@ -540,7 +540,7 @@ export function createGiftComposer(
     schedulePreviewRender(200);
   });
 
-  const buildCurrentShareUrl = (): string =>
+  const buildCurrentShareUrl = (): Promise<string> =>
     buildShareableGiftUrl(
       window.location.href,
       context.getSeed(),
@@ -549,7 +549,7 @@ export function createGiftComposer(
     );
 
   const handleCopyLink = async (): Promise<void> => {
-    const url = buildCurrentShareUrl();
+    const url = await buildCurrentShareUrl();
     const copied = await copyTextToClipboard(url);
     if (copied) {
       setStatus(getMessages(language).giftCopiedFeedback);
@@ -579,7 +579,7 @@ export function createGiftComposer(
   const handleShare = async (): Promise<void> => {
     const msg = getMessages(language);
     const card = getCurrentCard();
-    const url = buildCurrentShareUrl();
+    const url = await buildCurrentShareUrl();
 
     if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
       await handleCopyLink();

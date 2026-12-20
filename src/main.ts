@@ -3,7 +3,6 @@ import {
   DEFAULT_BOUQUET_SELECTION,
   applyBouquetSelectionToRegistry,
   createBouquetGeneratorFromSelection,
-  encodeBouquetSelection,
   hasSelectedFlowers,
   loadPersistedBouquetSelection,
   type BouquetSelection,
@@ -15,7 +14,15 @@ import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
 import { createBouquetPanel } from "./ui/bouquetPanel.ts";
 import { createGiftComposer, type GiftComposerController } from "./ui/giftModal.ts";
 import { createGiftOverlay, type GiftOverlayController } from "./ui/giftOverlay.ts";
-import { GIFT_CARD_QUERY_PARAM, parseGiftCardFromSearch } from "./ui/giftUrl.ts";
+import {
+  GIFT_CARD_QUERY_PARAM,
+  clearActiveSharedSession,
+  decodeSharedBouquetToken,
+  loadActiveSharedSession,
+  parseSharedStateFromLocation,
+  saveActiveSharedSession,
+  type GiftCardData,
+} from "./ui/giftUrl.ts";
 import {
   createLanguageToggle,
   loadPersistedLanguage,
@@ -37,32 +44,69 @@ function createRandomSeed(): number {
   ).integer(0, 0xffffffff);
 }
 
-function syncUrlQuery(seed: number, selection: BouquetSelection): void {
+function cleanAddressBar(): void {
   try {
     const url = new URL(window.location.href);
-    url.searchParams.set("seed", String(seed));
-    url.searchParams.set(
-      BOUQUET_SELECTION_QUERY_PARAM,
-      encodeBouquetSelection(selection),
-    );
-    window.history.replaceState(null, "", url);
+    url.searchParams.delete("seed");
+    url.searchParams.delete(BOUQUET_SELECTION_QUERY_PARAM);
+    url.searchParams.delete(GIFT_CARD_QUERY_PARAM);
+    url.searchParams.delete("to");
+    url.searchParams.delete("from");
+    url.searchParams.delete("msg");
+    url.hash = "";
+    const cleanTarget = `${url.pathname}${url.search}`;
+    if (
+      window.location.pathname + window.location.search + window.location.hash !==
+      cleanTarget
+    ) {
+      window.history.replaceState(null, "", cleanTarget);
+    }
   } catch {
     // Ignore history API errors in restricted environments.
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const query = new URLSearchParams(window.location.search);
-  const requestedSeed = Number.parseInt(query.get("seed") ?? "", 10);
-  let currentSeed = Number.isFinite(requestedSeed)
-    ? requestedSeed
-    : createRandomSeed();
-
   const previewFlower = query.get("flower");
   const previewModule = previewFlower ? getFlowerModule(previewFlower) : undefined;
   const isSingleFlowerPreview = Boolean(previewModule);
 
-  let currentSelection = loadPersistedBouquetSelection(window.location.search);
+  let currentSeed: number;
+  let currentSelection: BouquetSelection;
+  let incomingGiftCard: GiftCardData | null = null;
+
+  if (isSingleFlowerPreview) {
+    const requestedSeed = Number.parseInt(query.get("seed") ?? "", 10);
+    currentSeed = Number.isFinite(requestedSeed)
+      ? requestedSeed
+      : createRandomSeed();
+    currentSelection = loadPersistedBouquetSelection("");
+  } else {
+    const urlState = await parseSharedStateFromLocation(window.location);
+    if (urlState.fromUrl) {
+      currentSeed = urlState.seed ?? createRandomSeed();
+      currentSelection =
+        urlState.selection ?? loadPersistedBouquetSelection("");
+      incomingGiftCard = urlState.card;
+      saveActiveSharedSession({
+        seed: currentSeed,
+        selection: currentSelection,
+        card: incomingGiftCard,
+      });
+      cleanAddressBar();
+    } else {
+      const sessionShared = loadActiveSharedSession();
+      if (sessionShared) {
+        currentSeed = sessionShared.seed;
+        currentSelection = sessionShared.selection;
+        incomingGiftCard = sessionShared.card;
+      } else {
+        currentSeed = createRandomSeed();
+        currentSelection = loadPersistedBouquetSelection("");
+      }
+    }
+  }
 
   const initialFlower = previewModule
     ? previewModule.generator.createMap(currentSeed)
@@ -96,25 +140,9 @@ function main(): void {
   let giftComposer: GiftComposerController | null = null;
   let giftOverlay: GiftOverlayController | null = null;
 
-  const incomingGiftCard = !isSingleFlowerPreview
-    ? parseGiftCardFromSearch(window.location.search)
-    : null;
   let revealProgress = incomingGiftCard ? 0 : 1;
   let revealStartTime: number | null = null;
   const REVEAL_DURATION_MS = 1450;
-
-  const clearGiftParamsFromUrl = (): void => {
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete(GIFT_CARD_QUERY_PARAM);
-      url.searchParams.delete("to");
-      url.searchParams.delete("from");
-      url.searchParams.delete("msg");
-      window.history.replaceState(null, "", url);
-    } catch {
-      // Ignore history API errors in restricted environments.
-    }
-  };
 
   if (!isSingleFlowerPreview) {
     let currentLanguage: Language = loadPersistedLanguage();
@@ -126,8 +154,8 @@ function main(): void {
     ): void => {
       currentSelection = selection;
       currentSeed = seed;
+      clearActiveSharedSession();
       const generator = applyBouquetSelectionToRegistry(selection);
-      syncUrlQuery(currentSeed, currentSelection);
       if (!hasSelectedFlowers(selection)) {
         return;
       }
@@ -190,7 +218,7 @@ function main(): void {
           giftComposer?.open(incomingGiftCard, true);
         },
         onDismiss: () => {
-          clearGiftParamsFromUrl();
+          clearActiveSharedSession();
           giftComposer?.setBarVisible(true);
         },
       });
@@ -209,11 +237,19 @@ function main(): void {
     langToggleElement = langToggle.element;
     appRoot.appendChild(langToggle.element);
 
-    // Ensure registry and URL reflect the initial loaded bouquet state
+    // Ensure registry reflects the initial loaded bouquet state without polluting the URL
     applyBouquetSelectionToRegistry(currentSelection);
-    if (query.has(BOUQUET_SELECTION_QUERY_PARAM) || query.has("seed")) {
-      syncUrlQuery(currentSeed, currentSelection);
-    }
+
+    // Support pasting another compact #token link into an already-open tab
+    window.addEventListener("hashchange", () => {
+      const hash = window.location.hash;
+      if (hash.length <= 1) return;
+      void decodeSharedBouquetToken(hash).then((decoded) => {
+        if (decoded) {
+          window.location.reload();
+        }
+      });
+    });
   }
 
   const MOBILE_BREAKPOINT_PX = 768;
@@ -358,4 +394,4 @@ function main(): void {
   requestAnimationFrame(animate);
 }
 
-main();
+void main();
