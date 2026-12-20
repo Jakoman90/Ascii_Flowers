@@ -6,14 +6,17 @@ import type {
   FlowerGenerator,
   FlowerMap,
   FlowerPreset,
+  FlowerRenderLayer,
   PetalParameters,
   Point,
 } from "../../core/types.ts";
 import { calculateLilyCrownRadius } from "./geometry.ts";
 
+const SIZE = 1000;
+
 const LILY_PRESET: FlowerPreset = normalizeFlowerPreset(rawPreset, "lily");
 
-function createLilyMap(
+export function createLilyMap(
   seed: number,
   preset: FlowerPreset = LILY_PRESET,
 ): FlowerMap {
@@ -102,6 +105,204 @@ function createLilyMap(
   };
 }
 
+function drawLilyStem(context: CanvasRenderingContext2D, map: FlowerMap): void {
+  const { stem } = map;
+  context.lineCap = "round";
+  context.strokeStyle = stem.color;
+  context.lineWidth = stem.width;
+  context.beginPath();
+  context.moveTo(stem.start.x, stem.start.y);
+  context.bezierCurveTo(
+    stem.control1.x,
+    stem.control1.y,
+    stem.control2.x,
+    stem.control2.y,
+    stem.end.x,
+    stem.end.y,
+  );
+  context.stroke();
+
+  context.fillStyle = "#26632a";
+  for (const side of [-1, 1]) {
+    context.beginPath();
+    context.moveTo(map.center.x, map.center.y + 230);
+    context.bezierCurveTo(
+      map.center.x + side * 65,
+      map.center.y + 190,
+      map.center.x + side * 135,
+      map.center.y + 145,
+      map.center.x + side * 170,
+      map.center.y + 185,
+    );
+    context.bezierCurveTo(
+      map.center.x + side * 115,
+      map.center.y + 198,
+      map.center.x + side * 52,
+      map.center.y + 225,
+      map.center.x,
+      map.center.y + 245,
+    );
+    context.fill();
+  }
+}
+
+function drawLilyTepal2D(
+  context: CanvasRenderingContext2D,
+  petal: PetalParameters,
+  map: FlowerMap,
+  innerWhorl: boolean,
+): void {
+  const halfWidth = petal.width * (innerWhorl ? 1.12 : 0.92);
+  context.save();
+  context.translate(petal.center.x, petal.center.y);
+  context.rotate(petal.angle);
+
+  const gradient = context.createLinearGradient(0, 0, petal.length, 0);
+  gradient.addColorStop(0, map.petalThroatColor ?? "#b4d148");
+  gradient.addColorStop(0.18, map.petalBaseColor ?? "#b50b42");
+  gradient.addColorStop(0.68, map.petalColor ?? "#f3EDF2");
+  gradient.addColorStop(1, map.petalTipColor ?? "#ffffff");
+
+  context.fillStyle = gradient;
+  context.beginPath();
+  context.moveTo(0, -halfWidth * 0.14);
+  context.bezierCurveTo(
+    petal.length * 0.28,
+    -halfWidth * 1.08,
+    petal.length * 0.68,
+    -halfWidth * 0.86,
+    petal.length,
+    0,
+  );
+  context.bezierCurveTo(
+    petal.length * 0.68,
+    halfWidth * 0.86,
+    petal.length * 0.28,
+    halfWidth * 1.08,
+    0,
+    halfWidth * 0.14,
+  );
+  context.closePath();
+  context.fill();
+
+  context.strokeStyle = map.petalBaseColor ?? "#b50b42";
+  context.globalAlpha = 0.72;
+  context.lineWidth = halfWidth * 0.34;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(petal.length * 0.14, 0);
+  context.lineTo(petal.length * 0.72, 0);
+  context.stroke();
+  context.globalAlpha = 1;
+
+  context.fillStyle = map.petalSpotColor ?? "#6b0627";
+  const spotRandom = new SeededRandom(Math.round(petal.noiseOffset * 10000));
+  for (let index = 0; index < 18; index += 1) {
+    const axial = spotRandom.range(0.18, 0.64);
+    const across = spotRandom.range(-0.46, 0.46);
+    context.beginPath();
+    context.ellipse(
+      axial * petal.length,
+      across * halfWidth * Math.sin(axial * Math.PI),
+      4.5,
+      2.8,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawLilyCenter2D(context: CanvasRenderingContext2D, map: FlowerMap): void {
+  const { center, centerProfile } = map;
+  const stamenColor = centerProfile?.stamenColors[0] ?? "#cc4414";
+  const filamentColor = map.petalThroatColor ?? "#c4da54";
+
+  for (let index = 0; index < 6; index += 1) {
+    const angle = (index * Math.PI) / 3 + (map.petals[0]?.angle ?? 0);
+    const reach = 74;
+    const tipX = center.x + Math.cos(angle) * reach;
+    const tipY = center.y + Math.sin(angle) * reach;
+
+    context.strokeStyle = filamentColor;
+    context.lineWidth = 5;
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(center.x, center.y);
+    context.quadraticCurveTo(
+      center.x + Math.cos(angle) * reach * 0.55,
+      center.y + Math.sin(angle) * reach * 0.55 - 10,
+      tipX,
+      tipY,
+    );
+    context.stroke();
+
+    context.save();
+    context.translate(tipX, tipY);
+    context.rotate(angle + Math.PI * 0.5);
+    context.fillStyle = stamenColor;
+    context.beginPath();
+    context.ellipse(0, 0, 14, 5.5, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
+  context.fillStyle = map.stigmaColor ?? "#dec0c8";
+  for (let lobe = 0; lobe < 3; lobe += 1) {
+    const lobeAngle = (lobe * Math.PI * 2) / 3;
+    context.beginPath();
+    context.arc(
+      center.x + Math.cos(lobeAngle) * 5,
+      center.y - 6 + Math.sin(lobeAngle) * 5,
+      6,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+  }
+}
+
+export function renderLily(
+  map: FlowerMap,
+  size = SIZE,
+  layer: FlowerRenderLayer = "all",
+): ImageData {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new Error("Unable to create the lily canvas context.");
+  }
+  if (layer === "all") {
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, size, size);
+  } else {
+    context.clearRect(0, 0, size, size);
+  }
+
+  context.scale(size / SIZE, size / SIZE);
+  if (layer === "stem" || layer === "all") {
+    drawLilyStem(context, map);
+  }
+  if (layer === "petals" || layer === "all") {
+    for (const innerPass of [false, true]) {
+      map.petals.forEach((petal, index) => {
+        if (petal.visible === false || (index % 2 === 1) !== innerPass) {
+          return;
+        }
+        drawLilyTepal2D(context, petal, map, innerPass);
+      });
+    }
+  }
+  if (layer === "center" || layer === "all") {
+    drawLilyCenter2D(context, map);
+  }
+  return context.getImageData(0, 0, size, size);
+}
+
 export const lilyGenerator: FlowerGenerator = {
   type: "lily",
   bouquetProfile: {
@@ -111,6 +312,13 @@ export const lilyGenerator: FlowerGenerator = {
     spacingMultiplier: 1.05,
     heightOffset: 0.12,
   },
+  bouquetCenterScale: 0.85,
   calculateCrownRadius: calculateLilyCrownRadius,
   createMap: (seed: number) => createLilyMap(seed, LILY_PRESET),
+  render: renderLily,
+  renderLayer: (
+    map: FlowerMap,
+    layer: FlowerRenderLayer,
+    size?: number,
+  ) => renderLily(map, size, layer),
 };

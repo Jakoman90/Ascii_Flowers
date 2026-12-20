@@ -16,6 +16,8 @@ export type FlowerSpeciesId =
   | "sunflower"
   | "tulip";
 
+export type PetalGeometryProfile = "current" | "site";
+
 export interface TepalLocalPoint {
   radial: number;
   height: number;
@@ -92,10 +94,12 @@ export interface FlowerMap {
   petalBaseColor?: string;
   petalColor?: string;
   petalTipColor?: string;
+  innerPetalColor?: string;
   petalThroatColor?: string;
   petalSpotColor?: string;
   stigmaColor?: string;
   petalEmissiveIntensity?: number;
+  petalLightness?: number;
   centerProfile?: FlowerCenterProfile;
   animation: FlowerPreset["animation"];
   bouquet?: FlowerMap[];
@@ -138,12 +142,21 @@ export interface MixedBouquetOptions {
 export interface FlowerGenerator {
   type: string;
   createMap(seed: number): FlowerMap;
+  render(map: FlowerMap, size?: number): ImageData;
   bouquetProfile?: BouquetSpeciesProfile;
+  bouquetCenterScale?: number;
   calculateCrownRadius?: (
     petals: readonly PetalParameters[],
     closure?: number,
   ) => number;
+  renderLayer?: (
+    map: FlowerMap,
+    layer: FlowerRenderLayer,
+    size?: number,
+  ) => ImageData;
 }
+
+export type FlowerRenderLayer = "stem" | "petals" | "center" | "all";
 
 export interface FlowerPreset {
   type: string;
@@ -185,7 +198,11 @@ export interface Flower3DBuilder {
     scale: number,
     isBouquet: boolean,
   ) => void;
-  createPetals: (head: Group, map: FlowerMap) => Mesh[];
+  createPetals: (
+    head: Group,
+    map: FlowerMap,
+    geometryProfile: PetalGeometryProfile,
+  ) => Mesh[];
   createCenter: (head: Group, map: FlowerMap, scale: number) => Mesh;
 }
 

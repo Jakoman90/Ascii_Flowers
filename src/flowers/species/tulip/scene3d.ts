@@ -21,6 +21,7 @@ import { SeededRandom } from "../../core/random.ts";
 import type {
   Flower3DBuilder,
   FlowerMap,
+  PetalGeometryProfile,
   PetalParameters,
 } from "../../core/types.ts";
 import {
@@ -331,7 +332,11 @@ export const tulip3DBuilder: Flower3DBuilder = {
       );
     }
   },
-  createPetals: (head: Group, map: FlowerMap) => {
+  createPetals: (
+    head: Group,
+    map: FlowerMap,
+    _geometryProfile: PetalGeometryProfile,
+  ) => {
     const petalMeshes: Mesh[] = [];
     const tulipTexture = createTulipTepalTexture(map);
     for (const [petalIndex, petal] of map.petals.entries()) {

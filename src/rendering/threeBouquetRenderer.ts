@@ -26,6 +26,18 @@ import { batchStaticBouquetGroup } from "./bouquetBatcher.ts";
 import { GpuAsciiPass } from "./gpuAsciiPass.ts";
 import { buildBouquetScene } from "./threeBouquetScene.ts";
 
+export {
+  buildBouquetScene,
+  computePetalVertices,
+  computePetalVerticesForProfile,
+  createFlower,
+} from "./threeBouquetScene.ts";
+export type {
+  BouquetScene,
+  FlowerSceneRecord,
+  PetalGeometryProfile,
+} from "./threeBouquetScene.ts";
+
 const SNAPSHOT_BLIT_VERTEX = /* glsl */ `
 void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
@@ -163,9 +175,9 @@ export class ThreeBouquetRenderer {
       this.currentBouquetGroup = null;
     }
 
-    const sceneGroup = buildBouquetScene(map);
+    const sceneBuild = buildBouquetScene(map);
     const batchedGroup = batchStaticBouquetGroup(
-      sceneGroup,
+      sceneBuild.group,
       this.renderer.capabilities.maxTextureSize || 4096,
     );
     this.currentBouquetGroup = batchedGroup;

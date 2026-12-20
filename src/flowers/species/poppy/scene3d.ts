@@ -16,6 +16,7 @@ import { SeededRandom } from "../../core/random.ts";
 import type {
   Flower3DBuilder,
   FlowerMap,
+  PetalGeometryProfile,
   PetalParameters,
 } from "../../core/types.ts";
 import {
@@ -345,7 +346,11 @@ export const poppy3DBuilder: Flower3DBuilder = {
       }
     }
   },
-  createPetals: (head: Group, map: FlowerMap) => {
+  createPetals: (
+    head: Group,
+    map: FlowerMap,
+    _geometryProfile: PetalGeometryProfile,
+  ) => {
     const poppyTexture = createPoppyPetalTexture(map);
     const petalMeshes: Mesh[] = [];
     for (const [petalIndex, petal] of map.petals.entries()) {

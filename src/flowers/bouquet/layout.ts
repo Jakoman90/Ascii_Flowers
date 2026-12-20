@@ -1,6 +1,7 @@
 import { getFlowerModule } from "../catalog.ts";
 import {
   calculateDominantBottomShell,
+  computeCrownRadius,
   updateFlowerBoundingRadius,
 } from "../core/geometry.ts";
 import { SeededRandom } from "../core/random.ts";
@@ -69,6 +70,68 @@ interface PlacedFlower {
   x: number;
   y: number;
   packingRadius: number;
+}
+
+function renderBouquet(
+  map: FlowerMap,
+  generators: ReadonlyMap<string, FlowerGenerator>,
+  size = 1000,
+): ImageData {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new Error("Unable to create the bouquet canvas context.");
+  }
+  context.fillStyle = "#000";
+  context.fillRect(0, 0, size, size);
+
+  const flowers = [...(map.bouquet ?? [map])].sort(
+    (first, second) => first.center.y - second.center.y,
+  );
+  for (const flower of flowers) {
+    const flowerGenerator = generators.get(flower.type);
+    if (!flowerGenerator?.renderLayer) {
+      throw new Error(
+        `Flower generator "${flower.type}" must support render layers for bouquets.`,
+      );
+    }
+    for (const layer of ["stem", "petals", "center"] as const) {
+      const layerCanvas = document.createElement("canvas");
+      layerCanvas.width = size;
+      layerCanvas.height = size;
+      const layerContext = layerCanvas.getContext("2d");
+      if (!layerContext) {
+        throw new Error("Unable to create the bouquet layer context.");
+      }
+      const layerImage = flowerGenerator.renderLayer(flower, layer, size);
+      if (layer === "center" && flowerGenerator.bouquetCenterScale) {
+        const sourceCanvas = document.createElement("canvas");
+        sourceCanvas.width = size;
+        sourceCanvas.height = size;
+        sourceCanvas.getContext("2d")?.putImageData(layerImage, 0, 0);
+        const centerScale = flowerGenerator.bouquetCenterScale;
+        layerContext.save();
+        layerContext.translate(
+          flower.center.x * (size / 1000),
+          flower.center.y * (size / 1000),
+        );
+        layerContext.scale(centerScale, centerScale);
+        layerContext.translate(
+          -flower.center.x * (size / 1000),
+          -flower.center.y * (size / 1000),
+        );
+        layerContext.drawImage(sourceCanvas, 0, 0);
+        layerContext.restore();
+      } else {
+        layerContext.putImageData(layerImage, 0, 0);
+      }
+      context.drawImage(layerCanvas, 0, 0);
+    }
+  }
+
+  return context.getImageData(0, 0, size, size);
 }
 
 function translateMap(
@@ -667,7 +730,7 @@ function buildGeneratedFlower(
   }));
   const crownRadius = generator.calculateCrownRadius
     ? generator.calculateCrownRadius(scaledPetals, closure)
-    : map.boundingRadius * scale;
+    : computeCrownRadius({ ...map, petals: scaledPetals }, closure);
   const packingRadius = crownRadius * spacingMultiplier * PACKING_TIGHTNESS;
 
   return {
@@ -781,7 +844,21 @@ function assembleBouquetFromPlaced(
   };
 }
 
-function createMixedBouquetMap(
+export function createBouquetMap(
+  seed: number,
+  flowerGenerator: FlowerGenerator,
+  flowerCount = FLOWER_COUNT,
+  tuningOverride?: Partial<BouquetPreset>,
+): FlowerMap {
+  return createMixedBouquetMap(
+    seed,
+    [{ generator: flowerGenerator, count: flowerCount }],
+    undefined,
+    tuningOverride,
+  );
+}
+
+export function createMixedBouquetMap(
   seed: number,
   entries: readonly BouquetEntry[],
   options?: MixedBouquetOptions,
@@ -981,8 +1058,31 @@ export function createMixedBouquetGenerator(
   entries: readonly BouquetEntry[],
   options?: MixedBouquetOptions,
 ): FlowerGenerator {
+  const generators = new Map<string, FlowerGenerator>();
+  for (const entry of entries) {
+    generators.set(entry.generator.type, entry.generator);
+  }
   return {
     type: "mixed-bouquet",
     createMap: (seed) => createMixedBouquetMap(seed, entries, options),
+    render: (map, size) => renderBouquet(map, generators, size),
+    renderLayer: (map, layer, size) => {
+      const generator = generators.get(map.type);
+      if (!generator?.renderLayer) {
+        throw new Error(
+          `Flower generator "${map.type}" must support render layers for bouquets.`,
+        );
+      }
+      return generator.renderLayer(map, layer, size);
+    },
   };
+}
+
+export function createBouquetGenerator(
+  flowerGenerator: FlowerGenerator,
+  flowerCount = FLOWER_COUNT,
+): FlowerGenerator {
+  return createMixedBouquetGenerator([
+    { generator: flowerGenerator, count: flowerCount },
+  ]);
 }

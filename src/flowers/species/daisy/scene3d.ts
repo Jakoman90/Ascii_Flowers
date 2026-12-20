@@ -22,6 +22,7 @@ import { SeededRandom } from "../../core/random.ts";
 import type {
   Flower3DBuilder,
   FlowerMap,
+  PetalGeometryProfile,
   PetalParameters,
 } from "../../core/types.ts";
 import {
@@ -349,7 +350,11 @@ export const daisy3DBuilder: Flower3DBuilder = {
       }
     }
   },
-  createPetals(head: Group, map: FlowerMap): Mesh[] {
+  createPetals(
+    head: Group,
+    map: FlowerMap,
+    _geometryProfile: PetalGeometryProfile,
+  ): Mesh[] {
     const petalMeshes: Mesh[] = [];
     const texture = createDaisyPetalTexture(map);
     for (const [petalIndex, petal] of map.petals.entries()) {

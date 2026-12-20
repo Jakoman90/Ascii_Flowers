@@ -1,10 +1,10 @@
 import {
   BOUQUET_SELECTION_QUERY_PARAM,
   DEFAULT_BOUQUET_SELECTION,
+  applyBouquetSelectionToRegistry,
   createBouquetGeneratorFromSelection,
   hasSelectedFlowers,
   loadPersistedBouquetSelection,
-  saveBouquetSelection,
   type BouquetSelection,
 } from "./flowers/bouquet/selection.ts";
 import { getFlowerModule } from "./flowers/catalog.ts";
@@ -80,13 +80,13 @@ async function main(): Promise<void> {
     currentSeed = Number.isFinite(requestedSeed)
       ? requestedSeed
       : createRandomSeed();
-    currentSelection = loadPersistedBouquetSelection();
+    currentSelection = loadPersistedBouquetSelection("");
   } else {
     const urlState = await parseSharedStateFromLocation(window.location);
     if (urlState.fromUrl) {
       currentSeed = urlState.seed ?? createRandomSeed();
       currentSelection =
-        urlState.selection ?? loadPersistedBouquetSelection();
+        urlState.selection ?? loadPersistedBouquetSelection("");
       incomingGiftCard = urlState.card;
       saveActiveSharedSession({
         seed: currentSeed,
@@ -102,7 +102,7 @@ async function main(): Promise<void> {
         incomingGiftCard = sessionShared.card;
       } else {
         currentSeed = createRandomSeed();
-        currentSelection = loadPersistedBouquetSelection();
+        currentSelection = loadPersistedBouquetSelection("");
       }
     }
   }
@@ -148,12 +148,11 @@ async function main(): Promise<void> {
       currentSelection = selection;
       currentSeed = seed;
       clearActiveSharedSession();
-      saveBouquetSelection(selection);
+      const generator = applyBouquetSelectionToRegistry(selection);
       if (!hasSelectedFlowers(selection)) {
         return;
       }
-      const nextMap =
-        createBouquetGeneratorFromSelection(selection).createMap(currentSeed);
+      const nextMap = generator.createMap(currentSeed);
       threeRenderer.setFlowerMap(nextMap);
     };
 
@@ -236,8 +235,8 @@ async function main(): Promise<void> {
     creditElement.textContent = "Made by Jakoman90";
     appRoot.appendChild(creditElement);
 
-    // Persist initial loaded bouquet selection without polluting the URL
-    saveBouquetSelection(currentSelection);
+    // Ensure registry reflects the initial loaded bouquet state without polluting the URL
+    applyBouquetSelectionToRegistry(currentSelection);
 
     // Support pasting another compact #token link into an already-open tab
     window.addEventListener("hashchange", () => {
