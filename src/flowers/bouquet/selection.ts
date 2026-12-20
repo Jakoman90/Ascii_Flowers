@@ -354,53 +354,6 @@ export function createBouquetGeneratorFromSelection(
   });
 }
 
-export function encodeBouquetSelection(selection: BouquetSelection): string {
-  const heroParts: string[] = [];
-  for (const species of HERO_SPECIES) {
-    const item = selection.hero[species];
-    if (item.enabled && (item.count ?? 1) >= 1) {
-      heroParts.push(
-        `${species}=${clampInt(item.count ?? 1, 1, HERO_MAX_COUNT)}`,
-      );
-    }
-  }
-
-  const secondaryParts: string[] = [];
-  for (const species of SECONDARY_SPECIES) {
-    const item = selection.secondary[species];
-    if (item.enabled) {
-      const value =
-        item.count === undefined
-          ? "auto"
-          : String(
-              clampInt(item.count, ADAPTIVE_MIN_FIXED_COUNT, ADAPTIVE_MAX_FIXED_COUNT),
-            );
-      secondaryParts.push(`${species}=${value}`);
-    }
-  }
-
-  const fillerParts: string[] = [];
-  for (const species of FILLER_SPECIES) {
-    const item = selection.filler[species];
-    if (item.enabled) {
-      const value =
-        item.count === undefined
-          ? "auto"
-          : String(
-              clampInt(item.count, ADAPTIVE_MIN_FIXED_COUNT, ADAPTIVE_MAX_FIXED_COUNT),
-            );
-      fillerParts.push(`${species}=${value}`);
-    }
-  }
-
-  const segments: string[] = [];
-  if (heroParts.length > 0) segments.push(`h:${heroParts.join(",")}`);
-  if (secondaryParts.length > 0) segments.push(`s:${secondaryParts.join(",")}`);
-  if (fillerParts.length > 0) segments.push(`f:${fillerParts.join(",")}`);
-
-  return segments.length > 0 ? segments.join(";") : "empty";
-}
-
 export function decodeBouquetSelection(encoded: string): BouquetSelection | null {
   const trimmed = encoded.trim();
   if (!trimmed) return null;
@@ -539,21 +492,17 @@ export function saveBouquetSelection(selection: BouquetSelection): void {
   }
 }
 
-let activeSelection = loadPersistedBouquetSelection();
-
-export let bouquetGenerator: FlowerGenerator = createBouquetGeneratorFromSelection(
-  hasSelectedFlowers(activeSelection) ? activeSelection : DEFAULT_BOUQUET_SELECTION,
+const persistedSelection = loadPersistedBouquetSelection();
+let bouquetGenerator = createBouquetGeneratorFromSelection(
+  hasSelectedFlowers(persistedSelection)
+    ? persistedSelection
+    : DEFAULT_BOUQUET_SELECTION,
 );
-
-export function getActiveBouquetSelection(): BouquetSelection {
-  return cloneBouquetSelection(activeSelection);
-}
 
 export function applyBouquetSelectionToRegistry(
   selection: BouquetSelection,
 ): FlowerGenerator {
   const sanitized = sanitizeBouquetSelection(selection);
-  activeSelection = sanitized;
   saveBouquetSelection(sanitized);
   if (hasSelectedFlowers(sanitized)) {
     bouquetGenerator = createBouquetGeneratorFromSelection(sanitized);

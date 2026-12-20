@@ -101,7 +101,6 @@ export interface FlowerMap {
   petalEmissiveIntensity?: number;
   petalLightness?: number;
   centerProfile?: FlowerCenterProfile;
-  animation: FlowerPreset["animation"];
   bouquet?: FlowerMap[];
   sceneOffset?: {
     x: number;
@@ -142,21 +141,12 @@ export interface MixedBouquetOptions {
 export interface FlowerGenerator {
   type: string;
   createMap(seed: number): FlowerMap;
-  render(map: FlowerMap, size?: number): ImageData;
   bouquetProfile?: BouquetSpeciesProfile;
-  bouquetCenterScale?: number;
   calculateCrownRadius?: (
     petals: readonly PetalParameters[],
     closure?: number,
   ) => number;
-  renderLayer?: (
-    map: FlowerMap,
-    layer: FlowerRenderLayer,
-    size?: number,
-  ) => ImageData;
 }
-
-export type FlowerRenderLayer = "stem" | "petals" | "center" | "all";
 
 export interface FlowerPreset {
   type: string;
@@ -174,11 +164,6 @@ export interface FlowerPreset {
     edgeNoise: [number, number];
     curl: [number, number];
     cup: [number, number];
-  };
-  animation: {
-    rotationSpeed: number;
-    swayAmplitude: number;
-    swaySpeed: number;
   };
 }
 

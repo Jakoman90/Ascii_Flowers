@@ -2,7 +2,6 @@
 export const FLOWER_COUNT = 17;
 export const PETAL_SCALE = 0.64;
 export const COROLLA_CLOSURE = 0.45;
-export const SHELL_STEP = 120;
 export const TUCK_MARGIN = 0.032;
 /** Minimum gap (layout px) between crown edges after adaptive placement. */
 export const CROWN_GAP = 0;
@@ -45,7 +44,6 @@ export const DOME_EXPONENT = 1.45;
 export const STEM_BUNDLE_BASE_RADIUS = 18;
 /** Pinch ratio (<1) at the stem hand-grip waist relative to the base radius. */
 export const STEM_WAIST_RATIO = 0.5;
-export const MAX_REACH_RATIO = 0.55;
 export const DIRECTIONAL_CUPPING_STRENGTH = 0.38;
 export const MAX_TUCK_BEND = 0.34;
 export const MAX_OUTWARD_TILT = 0.72;

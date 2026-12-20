@@ -503,19 +503,7 @@ export async function decodeSharedBouquetToken(
   return { seed, selection, card };
 }
 
-// === LEGACY QUERY PARAM CODECS (BACKWARD COMPATIBILITY) ===
-
-export function encodeGiftCard(card: GiftCardData): string {
-  const clean = normalizeGiftCard(card);
-  if (!hasGiftCardContent(clean)) return "";
-  const compact: Record<string, string> = {};
-  if (clean.to) compact.t = clean.to;
-  if (clean.from) compact.f = clean.from;
-  if (clean.msg) compact.m = clean.msg;
-  const json = JSON.stringify(compact);
-  const bytes = new TextEncoder().encode(json);
-  return bytesToBase64Url(bytes);
-}
+// Legacy query-param decoder retained for existing shared links.
 
 export function decodeGiftCard(encoded: string): GiftCardData | null {
   if (!encoded) return null;

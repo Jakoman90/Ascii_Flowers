@@ -28,7 +28,6 @@ export interface RawFlowerPresetJson {
     curl: readonly number[];
     cup: readonly number[];
   };
-  animation: FlowerPreset["animation"];
 }
 
 export function normalizeFlowerPreset(

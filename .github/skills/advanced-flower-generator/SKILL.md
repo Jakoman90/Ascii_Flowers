@@ -6,7 +6,7 @@ description: "Aggiungere un nuovo fiore al generatore, o portare un fiore esiste
 # Advanced Flower Generator
 
 ## Cosa devi ottenere
-L'utente descrive un fiore o manda foto. Tu produci un fiore **dettagliato come il giglio** (lily.ts + geometry.ts + threeBouquetScene.ts), basato su dati botanici reali, non su un fiore generico "colorato". Daisy, sunflower e poppy usano il petalo generico (`createPetal`, mesh 18x8, gradiente base→main→tip per vertice) e un centro a sfera con puntini Fibonacci; il tulipano (24x12) è solo un passo intermedio. Un fiore nuovo deve avere **tutti e quattro i pilastri** sotto.
+L'utente descrive un fiore o manda foto. Tu produci un modulo specie **dettagliato come il giglio**, basato su dati botanici reali, non su un fiore generico "colorato". Il progetto separa la mappa deterministica (`generator.ts`), la geometria parametrica (`geometry.ts`) e il builder Three.js specifico della specie (`scene3d.ts`); il modulo viene poi registrato nel catalogo. Non aggiungere un renderer 2D per specie: il bouquet usa mesh Three.js, batching statico e conversione ASCII GPU. Un fiore nuovo deve seguire **tutti e quattro i pilastri** sotto.
 
 ## Flusso (segui l'ordine)
 1. **Raccogli l'input.** Descrizione, foto, o entrambe.
@@ -30,21 +30,34 @@ L'utente descrive un fiore o manda foto. Tu produci un fiore **dettagliato come 
    - 4+ strati della texture
    - parti del centro e loro numero
    - roughness del materiale e se servono foglie
-4. **Implementa** seguendo "Dove mettere le mani" e i quattro pilastri.
+4. **Implementa** seguendo "Workflow di implementazione del modulo specie" e i quattro pilastri.
 5. **Verifica**: `npm.cmd run build`, poi la checklist "Fatto quando". Riporta all'utente cosa è basato su fonti, cosa sulle foto e cosa è un'assunzione.
 
 I numeri del giglio nei pilastri sono un **punto di partenza**, non valori da copiare: ogni specie ha i suoi.
 
-## Dove mettere le mani (non esiste un registry)
-Il dispatch 3D è hardcoded su `map.type`. Per un fiore nuovo tocca sempre:
-1. `flower-presets.json`: nuova voce con `description` in italiano, `palette.variants` (nome nel formato `"Nome inglese (Descrizione italiana)"`, `weight` con somma 1), `petalStyle` (count, samples, edgeNoise, curl, cup), `animation`. Il giglio ha 4 varianti x 8 ruoli, samples 64.
-2. `types.ts`: aggiungi i nuovi colori come campi **opzionali** in `FlowerColorVariant` e `FlowerMap` (come `throatColor`/`petalThroatColor`, `spotColor`/`petalSpotColor`, `stigmaColor`).
-3. `flowers/<specie>.ts`: `createXMap(seed, preset)`, `renderX` (2D) e `xGenerator: FlowerGenerator` con `bouquetProfile` e `bouquetCenterScale` (giglio: scale 0.82, role "hero", visualWeight 3, spacingMultiplier 1.05, heightOffset 0.12; poppy: 0.64, "secondary", 1, 0.95, 0). Scegli valori sensati e non occuparti di altro sul piazzamento.
-4. `geometry.ts`: costanti `X_PETAL_REFERENCE_LENGTH`, `X_PETAL_AXIAL_SEGMENTS`, `X_PETAL_ACROSS_SEGMENTS`; `computeXTepalLocalPoint`; `calculateXCrownRadius`; un ramo nuovo in `updateFlowerBoundingRadius`.
-5. `threeBouquetScene.ts`: `createXTepalTexture`, `createXTepal`, `createXCenter`, eventuale `createXLeaf`, i rami `map.type === "x"` in `createFlower` e il `neckOffset` in `createStem` (bouquet e fiore singolo; giglio 0.34 · lilyScale).
-6. Aggiungi il fiore tra quelli generabili e provalo.
+## Workflow di implementazione del modulo specie
+Per aggiungere una specie, segui la struttura `src/flowers/species/<id>/`:
+1. `preset.json`: `type`, `description` facoltativa, `palette.variants` e `petalStyle` (`count`, `samples`, `edgeNoise`, `curl`, `cup`). I preset attuali **non** hanno un campo `animation`.
+2. `geometry.ts`: costanti di riferimento e segmentazione, `computeXTepalLocalPoint` deterministica e `calculateXCrownRadius`, che campiona la stessa geometria parametrica usata dalla mesh.
+3. `generator.ts`: `createXMap(seed, preset)` e un `FlowerGenerator` con `type`, `createMap`, `bouquetProfile` e `calculateCrownRadius`. Non aggiungere `render`, `renderLayer` o `bouquetCenterScale`.
+4. `scene3d.ts`: texture procedurale, petali, centro e foglie della specie; esporta un `Flower3DBuilder` con `referencePetalLength`, `getNeckOffset`, `createPetals` e `createCenter`, più `createLeaves` quando necessario.
+5. `index.ts`: assembla il `FlowerModule` (`type`, `label`, `allowedRoles`, `generator`, `scene3d`, `previewCamera`).
+6. `src/flowers/catalog.ts`: importa il modulo e aggiungilo a `FLOWER_CATALOG`; aggiungi anche lo sprite a `SPECIES_SPRITES`. Se la specie è selezionabile nell'interfaccia, aggiorna `FlowerSpeciesId`, i ruoli e le mappe in `bouquet/selection.ts`, le etichette in `ui/i18n.ts` e la selezione iniziale appropriata.
 
-## createXMap: schema da copiare da lily.ts
+Il renderer risolve il builder dal catalogo tramite `map.type`: non aggiungere rami specifici della specie a `createFlower` o `createStem`. Non modificare la logica di packing per adattare una singola specie.
+
+## Pipeline di rendering ottimizzata
+Il flusso runtime è:
+`createMap` → `buildBouquetScene`/`Flower3DBuilder` → `ThreeBouquetRenderer.setFlowerMap` → `batchStaticBouquetGroup` → render 3D su `WebGLRenderTarget` MSAA → `GpuAsciiPass` su GPU.
+
+- In `createPetals`, crea **una `CanvasTexture` per fiore** e riusala per tutti i petali di quel fiore. Il batcher deduplica le texture per identità: crearne una per petalo gonfia inutilmente gli atlas.
+- Per i petali, riusa `buildBotanicalPetalMesh`: costruisce `position`, `normal`, `uv`, colore per vertice e indici, con un `MeshStandardMaterial`.
+- Per rientrare nel percorso batchato, preferisci un singolo `MeshStandardMaterial` opaco, senza `transparent`, `alphaTest`, `flatShading` o mappe aggiuntive (normal, roughness, metalness, emissive, AO, alpha o displacement). La texture colore deve avere un'immagine valida non superiore a `1024×1024`.
+- Le mesh con materiali non supportati restano nel gruppo come fallback, ma non vengono fuse: il fiore può ancora apparire, però perde parte del vantaggio prestazionale. Mantieni quindi petali, centro, foglie e steli compatibili con il batching quando possibile.
+- Il batcher costruisce atlas con padding, fonde geometrie statiche e trasferisce colore/emissive/roughness/metalness negli attributi per vertice. Non implementare un secondo merge dentro la specie e non conservare riferimenti alle geometrie/materiali sorgente dopo `setFlowerMap`.
+- La conversione live in ASCII è già gestita da `GpuAsciiPass`: non aggiungere `renderX` 2D né readback `getImageData` per ogni frame. La generazione iniziale della texture su Canvas è invece parte del builder 3D.
+
+## createXMap: schema da seguire in generator.ts
 - `SeededRandom(seed)`, mai `Math.random`. Variante con `random.weightedChoice(variants)`.
 - Se manca un colore obbligatorio: `throw new Error` con il nome della variante.
 - `brightnessFactor = random.range(0.95, 1.04)` su **tutti** i colori (`adjustHexBrightness`), poi `hexToRgb` per validarli.
@@ -54,8 +67,8 @@ Il dispatch 3D è hardcoded su `map.type`. Per un fiore nuovo tocca sempre:
 
 ## Pilastro 1: colore e superficie
 - **8 ruoli**: `petalBase`, `petalMain`, `petalTip`, `throatColor`, `spotColor`, `centerCore`, `centerStamen`, `stigmaColor`. Rinomina per specie, ma non meno di 8 e con coerenza botanica (contrasto gola/lembo, antere staccate dalla gola). I colori vengono da foto e fonti, non inventati.
-- **Texture 256x256, una per fiore**, creata in `createFlower` e condivisa dai suoi petali (non per variante: le macchie dipendono da `map.seed`). RNG indipendente con XOR (`map.seed ^ 0x51a7c3` texture, `^ 0x3b91a2` centro): una costante nuova per ogni sottosistema.
-- **Spazio colore**: ciclo pixel con `Color` di three, `working.getRGB(out, SRGBColorSpace)`; `texture.colorSpace = SRGBColorSpace`, `flipY = false`, `ClampToEdgeWrapping`. UV: `u = (across+1)/2`, `v = axial`.
+- **Texture 256x256, una per fiore**, creata in `scene3d.ts` dal builder e condivisa dai suoi petali (non per variante: le macchie dipendono da `map.seed`). RNG indipendente con XOR (`map.seed ^ 0x51a7c3` texture, `^ 0x3b91a2` centro): una costante nuova per ogni sottosistema.
+- **Spazio colore**: scrivi i pixel con `writeLinearColorToRgba` e finalizza con `finalizeCanvasTexture`; il helper imposta `SRGBColorSpace`, `flipY = false` e `ClampToEdgeWrapping`. UV: `u = (across+1)/2`, `v = axial`.
 - **Maschere del giglio** (con `smoothRange(e0, e1, x)`):
   1. Margine/punta → `petalTip`: `smoothRange(0.54, 0.88, |across|)` e `smoothRange(0.7, 0.94, axial)`.
   2. Fiamma → `petalBase`: `flameHalfWidth = 0.62 · max(0, 1 − axial^1.1) + 0.08`, assiale `smoothRange(0.02, 0.14) · (1 − smoothRange(0.52, 0.86))`.
@@ -83,7 +96,7 @@ Il dispatch 3D è hardcoded su `map.type`. Per un fiore nuovo tocca sempre:
 Almeno due, differenziati. Giglio (`innerWhorl = index % 2 === 1`):
 - 3D: larghezza ×1.12 vs ×0.92, `baseRadius` 0.05 vs 0.075, `baseHeight` −0.33 vs −0.38, `funnelLift` ×1.05 vs ×0.97.
 - Mappa: lunghezza 248–270 vs 234–254, origine 2D a 14/12 vs 18/16 dal centro, `depth` 1 vs 0.9.
-- In 2D disegna prima gli esterni. Con più di due verticilli (rosa, peonia) generalizza il flag a indice di verticillo e sfasa gli angoli tra i giri.
+- Con più di due verticilli (rosa, peonia) generalizza il flag a indice di verticillo e sfasa gli angoli tra i giri. La specie non ha un renderer 2D separato.
 
 ## Pilastro 4: centro
 `createXCenter(head, map, scale)` con RNG seed dedicato e **parti vere**, secondo la scheda. Giglio, tutto ×`lilyScale`:
@@ -94,9 +107,9 @@ Almeno due, differenziati. Giglio (`innerWhorl = index % 2 === 1`):
 - Numero e forma delle parti vengono dalla specie (rosa: anello fitto di stami corti; iris: 3 stami sotto i bracci dello stilo). Sfera + punti Fibonacci solo per veri compositi. Foglie solo se `!isBouquet`.
 
 ## Limiti
-- **Una sola fonte di verità per la geometria**: `calculateXCrownRadius` campiona la stessa `computeXTepalLocalPoint` della mesh (`max hypot(radial, lateral) / 0.01`), come `calculateLilyCrownRadius`. Niente copie della matematica del renderer.
+- **Una sola fonte di verità per la geometria**: `calculateXCrownRadius` campiona la stessa `computeXTepalLocalPoint` della mesh (`max hypot(radial, lateral) / 0.01`), come `calculateLilyCrownRadius`; assegnala a `generator.calculateCrownRadius` perché il layout la usi per il packing. Niente copie della matematica del renderer.
 - Usa i ganci esistenti del petalo (`tuckBend`, `corollaClosure`, default giglio 0.55). Niente deformazioni anti-collisione dentro il fiore.
-- Non toccare il bouquet: posizionamento e packing stanno solo nel codice (`bouquet.ts`, `bouquetConfig.ts`); steli, cupola e inclinazione sono anche nella skill botanical-bouquet-architecture.
+- Non modificare l'algoritmo di packing, cupola o steli per una singola specie. Se la nuova specie deve comparire nell'interfaccia, aggiorna solo i tipi, le selezioni, le etichette e il catalogo necessari; la geometria del bouquet è nella skill botanical-bouquet-architecture.
 - Solo modifiche locali, **nessuna scrittura git** (no commit, add, push, reset, stash). Non riscrivere il giglio.
 
 ## Fatto quando
@@ -106,6 +119,7 @@ Almeno due, differenziati. Giglio (`innerWhorl = index % 2 === 1`):
 - [ ] Mesh petalo 28x16+ con 4–6 termini nominati in `geometry.ts`
 - [ ] Almeno 2 verticilli con larghezza, altezza e origine diversi
 - [ ] Centro con parti articolate fedeli alla specie
-- [ ] `calculateXCrownRadius` dalla stessa funzione della mesh, ramo in `updateFlowerBoundingRadius`
-- [ ] Rami in `createFlower` e `neckOffset` in `createStem`
-- [ ] Contrasto di luminanza forte per l'ASCII, build pulita, niente su git
+- [ ] `calculateXCrownRadius` dalla stessa funzione della mesh e collegata a `generator.calculateCrownRadius`
+- [ ] `Flower3DBuilder` esportato dal modulo e `FlowerModule` registrato nel catalogo; selezione/i18n aggiornate se la specie è visibile nell'interfaccia
+- [ ] Una texture condivisa dai petali del fiore e materiali compatibili con `batchStaticBouquetGroup`
+- [ ] Contrasto di luminanza forte per l'ASCII, `npm.cmd run build` pulito e preview verificata

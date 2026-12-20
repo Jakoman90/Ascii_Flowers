@@ -15,7 +15,7 @@ Every flower in **Ascii Flowers** is generated deterministically from a 32-bit i
 | `types.ts` | Defines `FlowerModule`, `FlowerGenerator`, `Flower3DBuilder`, `FlowerMap`, `PetalParameters`, `FlowerColorVariant`, and `FlowerPreset`. |
 | `random.ts` | `SeededRandom` — a 32-bit Linear Congruential Generator (`state = (state * 1664525 + 1013904223) >>> 0`) providing `next()`, `range()`, `integer()`, `choice()`, and `weightedChoice()`. |
 | `colors.ts` | `resolveBotanicalPalette()` selects a weighted `FlowerColorVariant` from `preset.json`, applies a deterministic brightness micro-variation (`0.95–1.04`), and resolves the 8 botanical color roles (`petalBaseColor`, `petalColor`, `petalTipColor`, `petalThroatColor`, `petalSpotColor`, `centerCore`, `centerStamen`, `stigmaColor`). |
-| `geometry.ts` | Shared bounding-radius calculators (`calculateGridCrownRadius`, `computePetalHorizontalReach`), petal AABB overlap helpers, and bottom-shell math. |
+| `geometry.ts` | Shared crown-radius calculators (`calculateGridCrownRadius`, `computePetalHorizontalReach`) and bottom-shell math. |
 | `presets.ts` | Loads and validates species JSON presets. |
 
 ## Species Module Anatomy
@@ -24,9 +24,9 @@ Each folder in `src/flowers/species/<species>/` follows the same modular structu
 
 ```text
 species/<name>/
-├── preset.json     # Weighted color variants, petal style ranges, animation params
+├── preset.json     # Weighted color variants and petal style ranges
 ├── geometry.ts     # Parametric 3D tepal/petal surface math + crown radius measurement
-├── generator.ts    # Produces deterministic FlowerMap from a seed + 2D layer renderer
+├── generator.ts    # Produces a deterministic FlowerMap from a seed
 ├── scene3d.ts      # Procedural UV CanvasTexture, multi-zone 3D petal meshes, stamens, leaves
 ├── <name>.png      # Pixel-art UI sprite for the bouquet composition panel
 └── index.ts        # Exports the FlowerModule (label, allowedRoles, previewCamera, builders)

@@ -76,10 +76,5 @@
     "edgeNoise": [0.022, 0.014],
     "curl": [0.35, 0.62],
     "cup": [0.76, 0.96]
-  },
-  "animation": {
-    "rotationSpeed": 0.02,
-    "swayAmplitude": 0.013,
-    "swaySpeed": 0.5
   }
 }

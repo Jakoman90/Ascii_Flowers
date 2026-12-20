@@ -84,7 +84,7 @@ Even with optimal center placement, large petals can still approach neighboring 
 Instead of random orientations, each flower samples 12 candidate roll angles $\phi \in [0, \frac{\pi}{3})$ in $5^\circ$ increments (`step * Math.PI / 36`). For each nearby neighbor $j$ (within $0.95 \times (R_i + R_j)$), it computes the minimum angular distance between any petal tip and the neighbor's direction vector, weighted by $1 / \max(d_{ij}, 30)$. Maximizing this clearance naturally nests petal lobes into the valleys between neighboring petals—like meshing gears.
 
 ### Adaptive Cupping & Curling (`adaptPetalsToCollisions`)
-Flowers are sorted by dominance (highest elevation first, then closest to center). For each overlapping pair (`centerDistance < R_dom + R_sub`), petal bounding boxes (`Box3`) are tested via `calculateBoxOverlapRatio`. When overlap exceeds `0.16`:
+Flowers are sorted by dominance (highest elevation first, then closest to center). For each overlapping pair (`centerDistance < R_dom + R_sub`), layout-space petal AABBs are compared using `computeFlatOverlapRatio`. When overlap exceeds `0.16`:
 - Instead of truncating petal length (which stunts the flower), outer-shell petals facing a neighbor increase their **cupping** (`petal.cup`, up to `1.85`) and **curling** (`petal.curl`, up to `1.65`) when `ENABLE_DIRECTIONAL_CUPPING` is active.
 - This contracts the horizontal bounding footprint naturally while preserving full surface area.
 
