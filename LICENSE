@@ -1,0 +1,21 @@
+Copyright (c) 2026 Jakoman90.
+
+Non-Commercial Attribution License
+
+Permission is granted to view, copy, modify, and share this project (source
+code, shaders, and original artwork/sprites) for non-commercial purposes only,
+provided that:
+
+1. Clear attribution is given to Jakoman90, and this copyright notice is
+   retained in all copies or substantial portions of the project.
+2. Neither this project nor any derivative work is used for commercial purposes
+   or monetized in any way without prior written permission from the copyright
+   holder.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.
+
+Third-party dependencies (Three.js, Vite, TypeScript) and bundled fonts
+(Instrument Sans, Instrument Serif, IBM Plex Mono; see src/assets/fonts/OFL.txt)
+remain under their respective licenses.

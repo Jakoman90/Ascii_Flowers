@@ -170,3 +170,8 @@ Ascii_Flowers/
         ├── giftUrl.ts          # Compact v1 binary/DeflateRaw #<token> codec & session storage
         └── i18n.ts             # IT / ENG localization & top-right toggle
 ```
+
+## License
+
+Copyright (c) 2026 Jakoman90. Free to copy, modify, and improve for **non-commercial use with attribution** — see [LICENSE](LICENSE).  
+Bundled fonts (`Instrument Sans`, `Instrument Serif`, `IBM Plex Mono`) are licensed under [SIL OFL 1.1](src/assets/fonts/OFL.txt); third-party packages retain their respective licenses.
