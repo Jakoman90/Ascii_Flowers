@@ -59,7 +59,6 @@
   },
   "petalStyle": {
     "count": 45,
-    "samples": 64,
     "edgeNoise": [0.018, 0.009],
     "curl": [0.5, 0.74],
     "cup": [0.76, 0.96]

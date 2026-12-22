@@ -43,7 +43,6 @@ export interface PetalParameters {
   depth: number;
   cup: number;
   curl: number;
-  samples: number;
   edgeNoise: [number, number];
 }
 
@@ -152,15 +151,10 @@ export interface FlowerPreset {
   type: string;
   description?: string;
   palette: {
-    hueRange?: [number, number][];
-    saturation?: number;
-    value?: number;
-    edgeSaturation?: number;
     variants?: readonly FlowerColorVariant[];
   };
   petalStyle: {
     count: number;
-    samples: number;
     edgeNoise: [number, number];
     curl: [number, number];
     cup: [number, number];

@@ -11,7 +11,6 @@ import type {
 } from "../../core/types.ts";
 import { calculateLilyCrownRadius } from "./geometry.ts";
 
-
 const LILY_PRESET: FlowerPreset = normalizeFlowerPreset(rawPreset, "lily");
 
 export function createLilyMap(
@@ -59,7 +58,6 @@ export function createLilyMap(
         depth: innerWhorl ? 1 : 0.9,
         cup: random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]),
         curl: random.range(preset.petalStyle.curl[0], preset.petalStyle.curl[1]),
-        samples: preset.petalStyle.samples,
         edgeNoise: preset.petalStyle.edgeNoise,
       };
     },

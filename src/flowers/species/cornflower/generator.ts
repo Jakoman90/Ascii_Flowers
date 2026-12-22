@@ -70,7 +70,6 @@ export function createCornflowerMap(
           preset.petalStyle.curl[0],
           preset.petalStyle.curl[1],
         ),
-        samples: preset.petalStyle.samples,
         edgeNoise: preset.petalStyle.edgeNoise,
       };
     },

@@ -14,7 +14,6 @@ import {
   LAVENDER_VERTICIL_COUNT,
 } from "./geometry.ts";
 
-
 const LAVENDER_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
   "lavender",
@@ -74,7 +73,6 @@ export function createLavenderMap(
         depth: 0.15 + tierNorm * 0.85,
         cup: random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]),
         curl: random.range(preset.petalStyle.curl[0], preset.petalStyle.curl[1]),
-        samples: preset.petalStyle.samples,
         edgeNoise: preset.petalStyle.edgeNoise,
       });
     }

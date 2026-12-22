@@ -253,10 +253,6 @@ export function buildBotanicalPetalMesh({
   return new Mesh(geometry, material);
 }
 
-export function computePetalVertices(petal: PetalParameters): Float32Array {
-  return computePetalVerticesForProfile(petal, "current");
-}
-
 export function computePetalVerticesForProfile(
   petal: PetalParameters,
   profile: PetalGeometryProfile,

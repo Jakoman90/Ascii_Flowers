@@ -12,7 +12,7 @@ This module (`src/flowers/bouquet/`) handles bouquet selection, adaptive sizing,
 
 - `config.ts` — Tunable geometric constants and `BOUQUET_PRESETS` (`default`, `conservative`, `intermediate`, `closed`).
 - `layout.ts` — `createMixedBouquetMap`, tangent circle packer, 3D dome builder, gear-meshing optimizer, and adaptive petal cupping.
-- `selection.ts` — UI selection model (`BouquetSelection`), URL encoding (`?mix=...`), and `localStorage` persistence.
+- `selection.ts` — UI selection model (`BouquetSelection`) and `localStorage` persistence.
 
 ---
 
@@ -72,7 +72,7 @@ Once 2D positions $(x, y)$ are settled:
 3. **Graph 2-Coloring Stagger**: Adjacent flowers (within $1.35 \times d_{\min}$) are greedily assigned alternating signs `altSigns[i] ∈ {-1, +1}` to create a micro-elevation stagger (`±0.14` inner, `±0.12` outer) so neighboring corollas layer over one another instead of colliding edge-to-edge.
 4. **Outward & Repulsion Tilt** (`threeBouquetScene.ts`):
    - Radial outward tilt: $\theta_{\text{out}} = r_{\text{norm}}^{1.15} \cdot \text{MAX\_OUTWARD\_TILT} \cdot \text{tiltScale}$ (`MAX_OUTWARD_TILT = 0.72`).
-   - Inverse-distance neighbor repulsion vector (`repulsionX`, `repulsionZ`) weighted by $1 / \max(d, 30)$ for flowers within `260` px.
+   - Inverse-distance neighbor repulsion vector (`repulsionX`, `repulsionZ`) weighted by $1 / \max(d, 30)$ for flowers within `260` px (applied when `ENABLE_REPULSION_TILT` is enabled in `config.ts`).
 
 ---
 

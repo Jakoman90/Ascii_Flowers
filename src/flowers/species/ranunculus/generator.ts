@@ -17,7 +17,6 @@ import {
   RANUNCULUS_WHORL_MAX_INDEX,
 } from "./geometry.ts";
 
-
 const RANUNCULUS_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
   "ranunculus",
@@ -85,7 +84,6 @@ export function createRanunculusMap(
         depth,
         cup: random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]),
         curl: random.range(preset.petalStyle.curl[0], preset.petalStyle.curl[1]),
-        samples: preset.petalStyle.samples,
         edgeNoise: preset.petalStyle.edgeNoise,
       });
     }

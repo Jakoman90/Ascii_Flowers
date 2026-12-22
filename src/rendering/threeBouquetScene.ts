@@ -25,17 +25,12 @@ import {
   BOUQUET_BASE_HEIGHT,
   BOUQUET_CENTER_X,
   BOUQUET_CENTER_Y,
-  computePetalVertices,
-  computePetalVerticesForProfile,
   createGenericCenter,
   createGenericPetal,
   THREECurve,
   WORLD_SCALE,
   worldPoint,
 } from "./threeHelpers.ts";
-
-export { computePetalVertices, computePetalVerticesForProfile };
-export type { PetalGeometryProfile };
 
 function computeHeadOutwardTilt(
   map: FlowerMap,

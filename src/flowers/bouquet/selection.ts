@@ -51,7 +51,6 @@ export const ADAPTIVE_MIN_FIXED_COUNT = 1;
 export const ADAPTIVE_MAX_FIXED_COUNT = 12;
 
 export const BOUQUET_SELECTION_STORAGE_KEY = "ascii-flowers.bouquet-selection.v1";
-export const BOUQUET_SELECTION_QUERY_PARAM = "mix";
 
 const HERO_GENERATORS: Record<HeroSpecies, FlowerGenerator> = {
   lily: FLOWER_CATALOG.lily.generator,
@@ -354,118 +353,7 @@ export function createBouquetGeneratorFromSelection(
   });
 }
 
-export function decodeBouquetSelection(encoded: string): BouquetSelection | null {
-  const trimmed = encoded.trim();
-  if (!trimmed) return null;
-  if (trimmed === "empty") {
-    return createEmptyBouquetSelection();
-  }
-
-  const result = createEmptyBouquetSelection();
-  const segments = trimmed.split(";").filter(Boolean);
-  let recognizedAnySegment = false;
-
-  for (const segment of segments) {
-    const colonIndex = segment.indexOf(":");
-    if (colonIndex <= 0) continue;
-    const roleKey = segment.slice(0, colonIndex).trim();
-    const body = segment.slice(colonIndex + 1).trim();
-    if (roleKey !== "h" && roleKey !== "s" && roleKey !== "f") continue;
-    recognizedAnySegment = true;
-    if (!body) continue;
-
-    for (const token of body.split(",")) {
-      const [rawSpecies, rawValue] = token.split("=");
-      const species = rawSpecies?.trim();
-      const value = rawValue?.trim();
-      if (!species) continue;
-
-      if (
-        roleKey === "h" &&
-        (species === "lily" ||
-          species === "peony" ||
-          species === "rose" ||
-          species === "sunflower")
-      ) {
-        const parsed = Number.parseInt(value ?? "1", 10);
-        const count = Number.isFinite(parsed)
-          ? clampInt(parsed, HERO_MIN_COUNT, HERO_MAX_COUNT)
-          : 1;
-        result.hero[species] = {
-          enabled: count >= 1,
-          count,
-        };
-      } else if (
-        roleKey === "s" &&
-        (species === "cornflower" ||
-          species === "poppy" ||
-          species === "ranunculus" ||
-          species === "snapdragon" ||
-          species === "tulip")
-      ) {
-        if (!value || value === "auto") {
-          result.secondary[species] = { enabled: true };
-        } else {
-          const parsed = Number.parseInt(value, 10);
-          result.secondary[species] = Number.isFinite(parsed)
-            ? {
-                enabled: true,
-                count: clampInt(
-                  parsed,
-                  ADAPTIVE_MIN_FIXED_COUNT,
-                  ADAPTIVE_MAX_FIXED_COUNT,
-                ),
-              }
-            : { enabled: true };
-        }
-      } else if (
-        roleKey === "f" &&
-        (species === "cornflower" ||
-          species === "craspedia" ||
-          species === "daisy" ||
-          species === "eucalyptus" ||
-          species === "gypsophila" ||
-          species === "lavender" ||
-          species === "poppy" ||
-          species === "tulip")
-      ) {
-        if (!value || value === "auto") {
-          result.filler[species] = { enabled: true };
-        } else {
-          const parsed = Number.parseInt(value, 10);
-          result.filler[species] = Number.isFinite(parsed)
-            ? {
-                enabled: true,
-                count: clampInt(
-                  parsed,
-                  ADAPTIVE_MIN_FIXED_COUNT,
-                  ADAPTIVE_MAX_FIXED_COUNT,
-                ),
-              }
-            : { enabled: true };
-        }
-      }
-    }
-  }
-
-  return recognizedAnySegment ? result : null;
-}
-
-export function loadPersistedBouquetSelection(search?: string): BouquetSelection {
-  const queryString =
-    search ?? (typeof window !== "undefined" ? window.location.search : "");
-
-  if (queryString) {
-    const params = new URLSearchParams(queryString);
-    const mixParam = params.get(BOUQUET_SELECTION_QUERY_PARAM);
-    if (mixParam !== null) {
-      const decoded = decodeBouquetSelection(mixParam);
-      if (decoded) {
-        return decoded;
-      }
-    }
-  }
-
+export function loadPersistedBouquetSelection(): BouquetSelection {
   if (typeof window !== "undefined") {
     try {
       const raw = window.localStorage.getItem(BOUQUET_SELECTION_STORAGE_KEY);

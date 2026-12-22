@@ -11,7 +11,6 @@ import type {
 } from "../../core/types.ts";
 import { calculateCraspediaCrownRadius } from "./geometry.ts";
 
-
 const CRASPEDIA_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
   "craspedia",
@@ -61,7 +60,6 @@ export function createCraspediaMap(
       depth: innerWhorl ? 1 : 0.94,
       cup: random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]),
       curl: random.range(preset.petalStyle.curl[0], preset.petalStyle.curl[1]),
-      samples: preset.petalStyle.samples,
       edgeNoise: preset.petalStyle.edgeNoise,
     };
   });

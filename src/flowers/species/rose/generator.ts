@@ -14,7 +14,6 @@ import {
   ROSE_WHORL_COUNTS,
 } from "./geometry.ts";
 
-
 const ROSE_PRESET: FlowerPreset = normalizeFlowerPreset(rawPreset, "rose");
 
 const WHORL_SPECS = [
@@ -79,7 +78,6 @@ export function createRoseMap(
         depth: spec.depth,
         cup: random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]),
         curl: random.range(preset.petalStyle.curl[0], preset.petalStyle.curl[1]),
-        samples: preset.petalStyle.samples,
         edgeNoise: preset.petalStyle.edgeNoise,
       });
     }

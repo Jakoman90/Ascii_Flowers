@@ -11,7 +11,6 @@ import type {
 } from "../../core/types.ts";
 import { calculateSunflowerCrownRadius } from "./geometry.ts";
 
-
 const SUNFLOWER_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
   "sunflower",
@@ -66,7 +65,6 @@ export function createSunflowerMap(
           preset.petalStyle.curl[0],
           preset.petalStyle.curl[1],
         ),
-        samples: preset.petalStyle.samples,
         edgeNoise: preset.petalStyle.edgeNoise,
       };
     },

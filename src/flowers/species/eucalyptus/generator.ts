@@ -15,7 +15,6 @@ import {
   EUCALYPTUS_PAIR_COUNT,
 } from "./geometry.ts";
 
-
 const EUCALYPTUS_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
   "eucalyptus",
@@ -74,7 +73,6 @@ export function createEucalyptusMap(
         depth: 0.25 + tierNorm * 0.75,
         cup: random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]),
         curl: random.range(preset.petalStyle.curl[0], preset.petalStyle.curl[1]),
-        samples: preset.petalStyle.samples,
         edgeNoise: preset.petalStyle.edgeNoise,
       });
     }

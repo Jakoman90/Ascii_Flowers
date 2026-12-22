@@ -1,13 +1,11 @@
 import {
   ADAPTIVE_MAX_FIXED_COUNT,
   ADAPTIVE_MIN_FIXED_COUNT,
-  BOUQUET_SELECTION_QUERY_PARAM,
   DEFAULT_BOUQUET_SELECTION,
   HERO_MAX_COUNT,
   HERO_MIN_COUNT,
   cloneBouquetSelection,
   createEmptyBouquetSelection,
-  decodeBouquetSelection,
   sanitizeBouquetSelection,
   type BouquetSelection,
   type BouquetSpeciesSelection,
@@ -16,7 +14,6 @@ import {
   type SecondarySpecies,
 } from "../flowers/bouquet/selection.ts";
 
-export const GIFT_CARD_QUERY_PARAM = "card";
 export const MAX_RECIPIENT_LENGTH = 40;
 export const MAX_SENDER_LENGTH = 40;
 export const MAX_MESSAGE_LENGTH = 200;
@@ -69,13 +66,6 @@ export interface SharedBouquetPayload {
   seed: number;
   selection: BouquetSelection;
   card: GiftCardData | null;
-}
-
-export interface ParsedLocationState {
-  seed: number | null;
-  selection: BouquetSelection | null;
-  card: GiftCardData | null;
-  fromUrl: boolean;
 }
 
 function clampInt(value: number, min: number, max: number): number {
@@ -503,60 +493,7 @@ export async function decodeSharedBouquetToken(
   return { seed, selection, card };
 }
 
-// Legacy query-param decoder retained for existing shared links.
-
-export function decodeGiftCard(encoded: string): GiftCardData | null {
-  if (!encoded) return null;
-  const bytes = base64UrlToBytes(encoded);
-  if (!bytes) return null;
-  try {
-    const json = new TextDecoder().decode(bytes);
-    const parsed = JSON.parse(json) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== "object") return null;
-    const card = normalizeGiftCard({
-      to:
-        typeof parsed.t === "string"
-          ? parsed.t
-          : typeof parsed.to === "string"
-            ? parsed.to
-            : "",
-      from:
-        typeof parsed.f === "string"
-          ? parsed.f
-          : typeof parsed.from === "string"
-            ? parsed.from
-            : "",
-      msg:
-        typeof parsed.m === "string"
-          ? parsed.m
-          : typeof parsed.msg === "string"
-            ? parsed.msg
-            : "",
-    });
-    return hasGiftCardContent(card) ? card : null;
-  } catch {
-    return null;
-  }
-}
-
-export function parseGiftCardFromSearch(search: string): GiftCardData | null {
-  const params = new URLSearchParams(search);
-  const encoded = params.get(GIFT_CARD_QUERY_PARAM);
-  if (encoded) {
-    const decoded = decodeGiftCard(encoded);
-    if (decoded) return decoded;
-  }
-
-  // Fallback for manually constructed plain query parameters (?to=...&from=...&msg=...)
-  const plain = normalizeGiftCard({
-    to: params.get("to") ?? "",
-    from: params.get("from") ?? "",
-    msg: params.get("msg") ?? "",
-  });
-  return hasGiftCardContent(plain) ? plain : null;
-}
-
-// === SHAREABLE URL BUILDER & UNIFIED LOCATION PARSER ===
+// === SHAREABLE URL BUILDER & LOCATION PARSER ===
 
 export async function buildShareableGiftUrl(
   baseHref: string,
@@ -572,45 +509,11 @@ export async function buildShareableGiftUrl(
 
 export async function parseSharedStateFromLocation(location: {
   hash: string;
-  search: string;
-}): Promise<ParsedLocationState> {
-  if (location.hash && location.hash.length > 1) {
-    const decoded = await decodeSharedBouquetToken(location.hash);
-    if (decoded) {
-      return {
-        seed: decoded.seed,
-        selection: decoded.selection,
-        card: decoded.card,
-        fromUrl: true,
-      };
-    }
+}): Promise<SharedBouquetPayload | null> {
+  if (!location.hash || location.hash.length <= 1) {
+    return null;
   }
-
-  const params = new URLSearchParams(location.search);
-  const rawSeed = params.get("seed");
-  const parsedSeed = rawSeed !== null ? Number.parseInt(rawSeed, 10) : Number.NaN;
-  const seed = Number.isFinite(parsedSeed) ? parsedSeed >>> 0 : null;
-
-  const rawMix = params.get(BOUQUET_SELECTION_QUERY_PARAM);
-  const selection = rawMix !== null ? decodeBouquetSelection(rawMix) : null;
-
-  const card = parseGiftCardFromSearch(location.search);
-
-  if (seed !== null || selection !== null || card !== null) {
-    return {
-      seed,
-      selection,
-      card,
-      fromUrl: true,
-    };
-  }
-
-  return {
-    seed: null,
-    selection: null,
-    card: null,
-    fromUrl: false,
-  };
+  return decodeSharedBouquetToken(location.hash);
 }
 
 // === SESSION PERSISTENCE (SURVIVES REFRESH AFTER CLEANING ADDRESS BAR) ===

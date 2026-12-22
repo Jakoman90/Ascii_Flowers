@@ -14,7 +14,6 @@ import {
   computeGypsophilaBranchletTip,
 } from "./geometry.ts";
 
-
 const GYPSOPHILA_PRESET: FlowerPreset = normalizeFlowerPreset(
   rawPreset,
   "gypsophila",
@@ -92,7 +91,6 @@ export function createGypsophilaMap(
         depth: 1 - tier * 0.22,
         cup: random.range(preset.petalStyle.cup[0], preset.petalStyle.cup[1]),
         curl: random.range(preset.petalStyle.curl[0], preset.petalStyle.curl[1]),
-        samples: preset.petalStyle.samples,
         edgeNoise: preset.petalStyle.edgeNoise,
       });
     }

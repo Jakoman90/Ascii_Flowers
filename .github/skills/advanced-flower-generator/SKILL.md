@@ -37,7 +37,7 @@ I numeri del giglio nei pilastri sono un **punto di partenza**, non valori da co
 
 ## Workflow di implementazione del modulo specie
 Per aggiungere una specie, segui la struttura `src/flowers/species/<id>/`:
-1. `preset.json`: `type`, `description` facoltativa, `palette.variants` e `petalStyle` (`count`, `samples`, `edgeNoise`, `curl`, `cup`). I preset attuali **non** hanno un campo `animation`.
+1. `preset.json`: `type`, `description` facoltativa, `palette.variants` e `petalStyle` (`count`, `edgeNoise`, `curl`, `cup`). I preset attuali **non** hanno un campo `animation`.
 2. `geometry.ts`: costanti di riferimento e segmentazione, `computeXTepalLocalPoint` deterministica e `calculateXCrownRadius`, che campiona la stessa geometria parametrica usata dalla mesh.
 3. `generator.ts`: `createXMap(seed, preset)` e un `FlowerGenerator` con `type`, `createMap`, `bouquetProfile` e `calculateCrownRadius`. Non aggiungere `render`, `renderLayer` o `bouquetCenterScale`.
 4. `scene3d.ts`: texture procedurale, petali, centro e foglie della specie; esporta un `Flower3DBuilder` con `referencePetalLength`, `getNeckOffset`, `createPetals` e `createCenter`, più `createLeaves` quando necessario.

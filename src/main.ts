@@ -1,5 +1,4 @@
 import {
-  BOUQUET_SELECTION_QUERY_PARAM,
   DEFAULT_BOUQUET_SELECTION,
   applyBouquetSelectionToRegistry,
   createBouquetGeneratorFromSelection,
@@ -14,7 +13,6 @@ import { createBouquetPanel } from "./ui/bouquetPanel.ts";
 import { createGiftComposer, type GiftComposerController } from "./ui/giftModal.ts";
 import { createGiftOverlay, type GiftOverlayController } from "./ui/giftOverlay.ts";
 import {
-  GIFT_CARD_QUERY_PARAM,
   clearActiveSharedSession,
   decodeSharedBouquetToken,
   loadActiveSharedSession,
@@ -46,12 +44,6 @@ function createRandomSeed(): number {
 function cleanAddressBar(): void {
   try {
     const url = new URL(window.location.href);
-    url.searchParams.delete("seed");
-    url.searchParams.delete(BOUQUET_SELECTION_QUERY_PARAM);
-    url.searchParams.delete(GIFT_CARD_QUERY_PARAM);
-    url.searchParams.delete("to");
-    url.searchParams.delete("from");
-    url.searchParams.delete("msg");
     url.hash = "";
     const cleanTarget = `${url.pathname}${url.search}`;
     if (
@@ -80,13 +72,12 @@ async function main(): Promise<void> {
     currentSeed = Number.isFinite(requestedSeed)
       ? requestedSeed
       : createRandomSeed();
-    currentSelection = loadPersistedBouquetSelection("");
+    currentSelection = loadPersistedBouquetSelection();
   } else {
     const urlState = await parseSharedStateFromLocation(window.location);
-    if (urlState.fromUrl) {
-      currentSeed = urlState.seed ?? createRandomSeed();
-      currentSelection =
-        urlState.selection ?? loadPersistedBouquetSelection("");
+    if (urlState) {
+      currentSeed = urlState.seed;
+      currentSelection = urlState.selection;
       incomingGiftCard = urlState.card;
       saveActiveSharedSession({
         seed: currentSeed,
@@ -102,7 +93,7 @@ async function main(): Promise<void> {
         incomingGiftCard = sessionShared.card;
       } else {
         currentSeed = createRandomSeed();
-        currentSelection = loadPersistedBouquetSelection("");
+        currentSelection = loadPersistedBouquetSelection();
       }
     }
   }
