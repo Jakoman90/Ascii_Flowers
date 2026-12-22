@@ -17,6 +17,12 @@ export interface PostcardRenderParams {
   /** Optional fixed Y-rotation angle used when capturing a fresh snapshot. */
   frozenRotation?: number;
   date?: Date;
+  /** Scale factor relative to 1080×1920 / 1080×1350 logical layout (default 1.5 for Retina export). */
+  exportScale?: number;
+  /** Optional pre-rendered static base canvas (paper, bouquet, stamp, footer) for instant text redraws. */
+  baseCanvas?: HTMLCanvasElement;
+  /** Optional existing canvas to draw into without reallocating when dimensions match. */
+  targetCanvas?: HTMLCanvasElement;
 }
 
 function cropImageDataToBouquet(source: ImageData): ImageData {
@@ -117,6 +123,27 @@ const SERIF_FONT = '"Instrument Serif", Georgia, serif';
 const MONO_FONT = '"IBM Plex Mono", Consolas, monospace';
 
 let cachedStampPromise: Promise<HTMLImageElement | null> | null = null;
+let cachedFontsPromise: Promise<void> | null = null;
+
+function ensurePostcardFonts(): Promise<void> {
+  if (!cachedFontsPromise) {
+    cachedFontsPromise = (async () => {
+      if (typeof document !== "undefined" && document.fonts?.ready) {
+        try {
+          await Promise.all([
+            document.fonts.ready,
+            document.fonts.load(`400 48px "Instrument Serif"`),
+            document.fonts.load(`italic 400 48px "Instrument Serif"`),
+            document.fonts.load(`500 20px "IBM Plex Mono"`),
+          ]);
+        } catch {
+          // Proceed even if a specific font load check rejects.
+        }
+      }
+    })();
+  }
+  return cachedFontsPromise;
+}
 
 function loadStampImage(): Promise<HTMLImageElement | null> {
   if (!cachedStampPromise) {
@@ -238,28 +265,15 @@ function drawPostmarkWaves(
   ctx.restore();
 }
 
-export async function renderPostcardCanvas(
-  params: PostcardRenderParams,
+export async function renderPostcardBaseCanvas(
+  params: Omit<PostcardRenderParams, "card" | "baseCanvas" | "targetCanvas">,
 ): Promise<HTMLCanvasElement> {
-  if (typeof document !== "undefined" && document.fonts?.ready) {
-    try {
-      await Promise.all([
-        document.fonts.ready,
-        document.fonts.load(`400 48px "Instrument Serif"`),
-        document.fonts.load(`italic 400 48px "Instrument Serif"`),
-        document.fonts.load(`500 20px "IBM Plex Mono"`),
-      ]);
-    } catch {
-      // Proceed even if a specific font load check rejects.
-    }
-  }
-
+  await ensurePostcardFonts();
   const stampImg = await loadStampImage();
   const isStory = params.format === "story";
   const width = 1080;
   const height = isStory ? 1920 : 1350;
-  // 1.5x Retina export (1620x2880 / 1620x2025) so the high-density ASCII glyphs render 1:1 with zero blur
-  const exportScale = 1.5;
+  const exportScale = params.exportScale ?? 1.5;
   const margin = 48;
 
   const canvas = document.createElement("canvas");
@@ -368,11 +382,9 @@ export async function renderPostcardCanvas(
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(asciiCanvas, drawX, drawY, drawW, drawH);
 
-  // 3. Lower letterpress dedication mat on the unchanged cotton paper
+  // 3. Pixel-art botanical postage stamp in the right corner of the paper mat
   const matTop = plateY + plateH + (isStory ? 44 : 34);
   const footerY = height - margin - 14;
-
-  // Pixel-art botanical postage stamp in the right corner of the paper mat
   const stampW = isStory ? 148 : 124;
   const stampH = stampImg
     ? Math.round((stampImg.height / stampImg.width) * stampW)
@@ -394,7 +406,79 @@ export async function renderPostcardCanvas(
     ctx.restore();
   }
 
-  // Editorial typography block (left-aligned, avoiding the postage stamp)
+  // 4. Fine archival footer rule
+  const ruleY = footerY - 40;
+  ctx.strokeStyle = "rgba(42, 34, 28, 0.22)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(matLeft, ruleY);
+  ctx.lineTo(matRight, ruleY);
+  ctx.stroke();
+
+  ctx.font = `500 22px ${MONO_FONT}`;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#4d4239";
+  ctx.fillText("ascii flowers", matLeft, footerY - 10);
+
+  ctx.font = `400 20px ${MONO_FONT}`;
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#7a6d60";
+  ctx.fillText(
+    params.language === "en" ? "botanical plate" : "tavola botanica",
+    matRight,
+    footerY - 10,
+  );
+
+  return canvas;
+}
+
+export async function renderPostcardCanvas(
+  params: PostcardRenderParams,
+): Promise<HTMLCanvasElement> {
+  await ensurePostcardFonts();
+  const isStory = params.format === "story";
+  const width = 1080;
+  const height = isStory ? 1920 : 1350;
+  const exportScale = params.exportScale ?? 1.5;
+  const margin = 48;
+  const headerY = 66;
+  const matLeft = margin + 12;
+  const matRight = width - margin - 12;
+  const plateY = headerY + 26;
+  const plateH = isStory ? 1126 : 732;
+  const matTop = plateY + plateH + (isStory ? 44 : 34);
+  const stampW = isStory ? 148 : 124;
+  const stampImg = await loadStampImage();
+  const stampH = stampImg
+    ? Math.round((stampImg.height / stampImg.width) * stampW)
+    : Math.round(stampW * 1.16);
+  const stampY = matTop - 4;
+
+  const baseCanvas =
+    params.baseCanvas ?? (await renderPostcardBaseCanvas(params));
+
+  const targetW = Math.round(width * exportScale);
+  const targetH = Math.round(height * exportScale);
+  const canvas = params.targetCanvas ?? document.createElement("canvas");
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Unable to create postcard canvas context.");
+  }
+
+  // Copy static cached plate cleanly in device pixels
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, targetW, targetH);
+  ctx.drawImage(baseCanvas, 0, 0);
+
+  // Switch to logical postcard space to draw dynamic dedication typography only
+  ctx.setTransform(exportScale, 0, 0, exportScale, 0, 0);
+
   const hasMessage = Boolean(
     params.card.to || params.card.msg || params.card.from,
   );
@@ -460,30 +544,6 @@ export async function renderPostcardCanvas(
     ctx.fillStyle = "#62554a";
     ctx.fillText(subtitle, matLeft, cursorY);
   }
-
-  // 4. Fine archival footer rule
-  const ruleY = footerY - 40;
-  ctx.strokeStyle = "rgba(42, 34, 28, 0.22)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(matLeft, ruleY);
-  ctx.lineTo(matRight, ruleY);
-  ctx.stroke();
-
-  ctx.font = `500 22px ${MONO_FONT}`;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#4d4239";
-  ctx.fillText("ascii flowers", matLeft, footerY - 10);
-
-  ctx.font = `400 20px ${MONO_FONT}`;
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#7a6d60";
-  ctx.fillText(
-    params.language === "en" ? "botanical plate" : "tavola botanica",
-    matRight,
-    footerY - 10,
-  );
 
   return canvas;
 }

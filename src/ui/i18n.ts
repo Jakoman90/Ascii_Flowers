@@ -27,6 +27,10 @@ export interface UiMessages {
   giftBarAria: string;
   quickShuffleAria: string;
   giftModalTitle: string;
+  giftModalPostcardOnlyTitle: string;
+  giftModalModeHint: string;
+  giftCopyLinkTitle: string;
+  giftDownloadTitle: string;
   giftModalCloseAria: string;
   giftTabWrite: string;
   giftTabPreview: string;
@@ -41,8 +45,10 @@ export interface UiMessages {
   giftFormatPost: string;
   giftShareButton: string;
   giftCopyLinkButton: string;
+  giftCopiedButtonLabel: string;
   giftDownloadButton: string;
   giftCopiedFeedback: string;
+  giftCopyFailedFeedback: string;
   giftDownloadedFeedback: string;
   giftSharedFeedback: string;
   giftShareTitle: string;
@@ -56,6 +62,9 @@ export interface UiMessages {
   noteExpandAria: string;
   noteSavePostcardButton: string;
   noteReplyButton: string;
+  rotateHint: string;
+  recipeButtonLabel: string;
+  recipeTitle: string;
 }
 
 const MESSAGES: Record<Language, UiMessages> = {
@@ -82,6 +91,12 @@ const MESSAGES: Record<Language, UiMessages> = {
     giftBarAria: "Scrivi un biglietto o crea una cartolina",
     quickShuffleAria: "Nuovo bouquet casuale",
     giftModalTitle: "Regala questo bouquet",
+    giftModalPostcardOnlyTitle: "Cartolina del bouquet",
+    giftModalModeHint:
+      "Il link invia il bouquet 3D con busta animata · La cartolina è un'immagine PNG.",
+    giftCopyLinkTitle:
+      "Copia il link al bouquet 3D interattivo con busta animata",
+    giftDownloadTitle: "Scarica la cartolina come immagine PNG",
     giftModalCloseAria: "Chiudi",
     giftTabWrite: "Biglietto",
     giftTabPreview: "Cartolina",
@@ -96,16 +111,18 @@ const MESSAGES: Record<Language, UiMessages> = {
     giftFormatPost: "Post 4:5",
     giftShareButton: "Condividi",
     giftCopyLinkButton: "Copia link",
+    giftCopiedButtonLabel: "Copiato ✓",
     giftDownloadButton: "Salva cartolina",
     giftCopiedFeedback: "Link copiato negli appunti",
+    giftCopyFailedFeedback: "Impossibile copiare il link",
     giftDownloadedFeedback: "Cartolina salvata",
     giftSharedFeedback: "Condiviso",
-    giftShareTitle: "Un bouquet per te",
+    giftShareTitle: "C'è un regalo per te",
     formatShareText: (to, from) => {
-      if (to && from) return `Un bouquet per ${to}, da ${from}`;
-      if (to) return `Un bouquet per ${to}`;
-      if (from) return `Un bouquet da ${from}`;
-      return "Ti ho composto un bouquet";
+      if (to && from) return `C'è un regalo per ${to}, da ${from}`;
+      if (to) return `C'è un regalo per ${to}`;
+      if (from) return `C'è un regalo per te, da ${from}`;
+      return "C'è un regalo per te";
     },
     envelopeDefaultHeader: "Un bouquet per te",
     formatEnvelopeTo: (to) => `Per ${to}`,
@@ -114,7 +131,10 @@ const MESSAGES: Record<Language, UiMessages> = {
     noteCollapseAria: "Chiudi biglietto",
     noteExpandAria: "Riapri biglietto",
     noteSavePostcardButton: "Salva cartolina",
-    noteReplyButton: "Componi il tuo",
+    noteReplyButton: "Crea il tuo",
+    rotateHint: "Trascina per ruotare",
+    recipeButtonLabel: "Fiori",
+    recipeTitle: "Fiori in questo bouquet",
   },
   en: {
     panelAriaLabel: "Bouquet composition",
@@ -139,6 +159,12 @@ const MESSAGES: Record<Language, UiMessages> = {
     giftBarAria: "Write a card or save a postcard",
     quickShuffleAria: "New random bouquet",
     giftModalTitle: "Gift this bouquet",
+    giftModalPostcardOnlyTitle: "Bouquet postcard",
+    giftModalModeHint:
+      "The link sends the 3D bouquet with an animated envelope · The postcard is a PNG image.",
+    giftCopyLinkTitle:
+      "Copy link to the interactive 3D bouquet with animated envelope",
+    giftDownloadTitle: "Download the postcard as a PNG image",
     giftModalCloseAria: "Close",
     giftTabWrite: "Card",
     giftTabPreview: "Postcard",
@@ -153,16 +179,18 @@ const MESSAGES: Record<Language, UiMessages> = {
     giftFormatPost: "Post 4:5",
     giftShareButton: "Share",
     giftCopyLinkButton: "Copy link",
+    giftCopiedButtonLabel: "Copied ✓",
     giftDownloadButton: "Save postcard",
     giftCopiedFeedback: "Link copied to clipboard",
+    giftCopyFailedFeedback: "Could not copy link",
     giftDownloadedFeedback: "Postcard saved",
     giftSharedFeedback: "Shared",
-    giftShareTitle: "A bouquet for you",
+    giftShareTitle: "There's a gift for you",
     formatShareText: (to, from) => {
-      if (to && from) return `A bouquet for ${to}, from ${from}`;
-      if (to) return `A bouquet for ${to}`;
-      if (from) return `A bouquet from ${from}`;
-      return "I arranged a bouquet for you";
+      if (to && from) return `There's a gift for ${to}, from ${from}`;
+      if (to) return `There's a gift for ${to}`;
+      if (from) return `There's a gift for you, from ${from}`;
+      return "There's a gift for you";
     },
     envelopeDefaultHeader: "A bouquet for you",
     formatEnvelopeTo: (to) => `For ${to}`,
@@ -171,7 +199,10 @@ const MESSAGES: Record<Language, UiMessages> = {
     noteCollapseAria: "Fold card",
     noteExpandAria: "Open card",
     noteSavePostcardButton: "Save postcard",
-    noteReplyButton: "Arrange yours",
+    noteReplyButton: "Create yours",
+    rotateHint: "Drag to rotate",
+    recipeButtonLabel: "Flowers",
+    recipeTitle: "Flowers in this bouquet",
   },
 };
 

@@ -5,6 +5,7 @@ import type { BouquetSelection } from "../flowers/bouquet/selection.ts";
 import {
   canvasToPngBlob,
   capturePostcardAsciiBouquet,
+  renderPostcardBaseCanvas,
   renderPostcardCanvas,
   type PostcardFormat,
 } from "../rendering/postcardRenderer.ts";
@@ -42,11 +43,19 @@ export interface GiftComposerContext {
   initialCard?: GiftCardData | null;
 }
 
+export interface GiftModalOpenOptions {
+  prefillCard?: GiftCardData | null;
+  startOnPreview?: boolean;
+  readOnly?: boolean;
+}
+
 export interface GiftComposerController {
   barElement: HTMLElement;
   modalElement: HTMLElement;
-  open: (prefillCard?: GiftCardData | null, startOnPreview?: boolean) => void;
+  open: (options?: GiftModalOpenOptions) => void;
   close: () => void;
+  isOpen: () => boolean;
+  resetCard: () => void;
   setLanguage: (language: Language) => void;
   setBarVisible: (visible: boolean) => void;
   destroy: () => void;
@@ -66,9 +75,14 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
     textarea.value = text;
     textarea.setAttribute("readonly", "");
     textarea.style.position = "fixed";
+    textarea.style.top = "0";
+    textarea.style.left = "0";
     textarea.style.opacity = "0";
+    textarea.style.fontSize = "16px";
     document.body.appendChild(textarea);
+    textarea.focus({ preventScroll: true });
     textarea.select();
+    textarea.setSelectionRange(0, text.length);
     const ok = document.execCommand("copy");
     textarea.remove();
     return ok;
@@ -81,14 +95,24 @@ export function createGiftComposer(
   context: GiftComposerContext,
   initialLanguage: Language,
 ): GiftComposerController {
+  const PREVIEW_SCALE = 0.5;
   let language: Language = initialLanguage;
   let format: PostcardFormat = "story";
   let activeTab: MobileTab = "write";
   let isOpen = false;
+  let isReadOnly = false;
+  let isCopying = false;
+  let copyFeedbackActive = false;
+  let copyLabelResetTimer: number | null = null;
   let previewDebounceTimer: number | null = null;
+  let sharePrepareDebounceTimer: number | null = null;
+  let openPreviewRafId: number | null = null;
   let statusClearTimer: number | null = null;
   let renderSeq = 0;
-  let latestCanvas: HTMLCanvasElement | null = null;
+  let prepareSeq = 0;
+  let preparedShareKey = "";
+  let preparedShareUrl: string | null = null;
+  let cachedPreviewBaseByKey: Partial<Record<string, HTMLCanvasElement>> = {};
   let frozenRotation: number | null = null;
   let frozenAsciiByFormat: Partial<Record<PostcardFormat, HTMLCanvasElement>> =
     {};
@@ -312,7 +336,11 @@ export function createGiftComposer(
   copyLinkBtn.className = "gift-modal__btn";
 
   actionRow.append(shareBtn, downloadBtn, copyLinkBtn);
-  footer.append(statusLine, actionRow);
+
+  const modeHint = document.createElement("p");
+  modeHint.className = "gift-modal__hint";
+
+  footer.append(statusLine, actionRow, modeHint);
 
   sheet.append(header, mobileTabs, content, footer);
   backdrop.appendChild(sheet);
@@ -330,14 +358,16 @@ export function createGiftComposer(
       msg: msgTextarea.value,
     });
 
-  const setStatus = (text: string): void => {
+  const setStatus = (text: string, isError = false): void => {
     statusLine.textContent = text;
+    statusLine.classList.toggle("gift-modal__status--error", isError);
     if (statusClearTimer !== null) {
       window.clearTimeout(statusClearTimer);
     }
     if (text) {
       statusClearTimer = window.setTimeout(() => {
         statusLine.textContent = "";
+        statusLine.classList.remove("gift-modal__status--error");
       }, 2800);
     }
   };
@@ -365,37 +395,69 @@ export function createGiftComposer(
     return captured;
   };
 
-  const renderPreview = async (): Promise<HTMLCanvasElement> => {
+  const isPreviewVisible = (): boolean => {
+    if (!isOpen) return false;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 768px)").matches
+    ) {
+      return isReadOnly || activeTab === "preview";
+    }
+    return true;
+  };
+
+  const renderPreview = async (): Promise<void> => {
+    if (!isPreviewVisible()) return;
     const seq = ++renderSeq;
+    const seed = context.getSeed();
+    const baseKey = `${format}:${seed}:${language}`;
+    let baseCanvas = cachedPreviewBaseByKey[baseKey];
+    if (!baseCanvas) {
+      const frozenAsciiBouquet = getFrozenAsciiBouquet(format);
+      baseCanvas = await renderPostcardBaseCanvas({
+        threeRenderer: context.threeRenderer,
+        seed,
+        format,
+        language,
+        frozenAsciiBouquet,
+        exportScale: PREVIEW_SCALE,
+      });
+      if (seq !== renderSeq) return;
+      cachedPreviewBaseByKey[baseKey] = baseCanvas;
+    }
+
+    await renderPostcardCanvas({
+      threeRenderer: context.threeRenderer,
+      seed,
+      card: getCurrentCard(),
+      format,
+      language,
+      exportScale: PREVIEW_SCALE,
+      baseCanvas,
+      targetCanvas: previewCanvas,
+    });
+  };
+
+  const renderExportCanvas = async (): Promise<HTMLCanvasElement> => {
     const frozenAsciiBouquet = getFrozenAsciiBouquet(format);
-    const canvas = await renderPostcardCanvas({
+    return renderPostcardCanvas({
       threeRenderer: context.threeRenderer,
       seed: context.getSeed(),
       card: getCurrentCard(),
       format,
       language,
       frozenAsciiBouquet,
+      exportScale: 1.5,
     });
-    if (seq !== renderSeq) {
-      return latestCanvas ?? canvas;
-    }
-    latestCanvas = canvas;
-    previewCanvas.width = canvas.width;
-    previewCanvas.height = canvas.height;
-    const ctx = previewCanvas.getContext("2d");
-    if (ctx) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(canvas, 0, 0);
-    }
-    return canvas;
   };
 
-  const schedulePreviewRender = (delayMs = 200): void => {
-    if (!isOpen) return;
+  const schedulePreviewRender = (delayMs = 140): void => {
+    if (!isPreviewVisible()) return;
     if (previewDebounceTimer !== null) {
       window.clearTimeout(previewDebounceTimer);
     }
     previewDebounceTimer = window.setTimeout(() => {
+      previewDebounceTimer = null;
       void renderPreview();
     }, delayMs);
   };
@@ -423,6 +485,78 @@ export function createGiftComposer(
     );
   };
 
+  const getBaseShareHref = (): string =>
+    `${window.location.origin}${window.location.pathname}`;
+
+  const getShareCacheKey = (): string => {
+    const card = getCurrentCard();
+    return `${context.getSeed()}::${JSON.stringify(context.getSelection())}::${JSON.stringify(card)}`;
+  };
+
+  const buildCurrentShareUrl = (): Promise<string> =>
+    buildShareableGiftUrl(
+      getBaseShareHref(),
+      context.getSeed(),
+      context.getSelection(),
+      getCurrentCard(),
+    );
+
+  const refreshPreparedShareUrl = async (): Promise<void> => {
+    if (isReadOnly) return;
+    const seq = ++prepareSeq;
+    const key = getShareCacheKey();
+    const url = await buildCurrentShareUrl();
+    if (seq !== prepareSeq) return;
+    preparedShareKey = key;
+    preparedShareUrl = url;
+  };
+
+  const schedulePreparedShareUrl = (delayMs = 280): void => {
+    if (isReadOnly) return;
+    if (sharePrepareDebounceTimer !== null) {
+      window.clearTimeout(sharePrepareDebounceTimer);
+    }
+    sharePrepareDebounceTimer = window.setTimeout(() => {
+      sharePrepareDebounceTimer = null;
+      void refreshPreparedShareUrl();
+    }, delayMs);
+  };
+
+  const syncModeAndButtons = (): void => {
+    const msg = getMessages(language);
+    const canNativeShare =
+      typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+    sheet.classList.toggle("gift-modal__sheet--readonly", isReadOnly);
+    toInput.readOnly = isReadOnly;
+    msgTextarea.readOnly = isReadOnly;
+    fromInput.readOnly = isReadOnly;
+    formPane.hidden = isReadOnly;
+    mobileTabs.hidden = isReadOnly;
+
+    titleEl.textContent = isReadOnly
+      ? msg.giftModalPostcardOnlyTitle
+      : msg.giftModalTitle;
+
+    shareBtn.hidden = isReadOnly;
+    copyLinkBtn.hidden = isReadOnly || !canNativeShare;
+    downloadBtn.classList.toggle("gift-modal__btn--primary", isReadOnly);
+
+    const copyBtnLabel = copyFeedbackActive
+      ? msg.giftCopiedButtonLabel
+      : msg.giftCopyLinkButton;
+    shareBtn.textContent = canNativeShare ? msg.giftShareButton : copyBtnLabel;
+    shareBtn.title = canNativeShare
+      ? msg.giftShareButton
+      : msg.giftCopyLinkTitle;
+    downloadBtn.textContent = msg.giftDownloadButton;
+    downloadBtn.title = msg.giftDownloadTitle;
+    copyLinkBtn.textContent = copyBtnLabel;
+    copyLinkBtn.title = msg.giftCopyLinkTitle;
+    modeHint.textContent = msg.giftModalModeHint;
+    modeHint.hidden = isReadOnly;
+  };
+
   const syncLanguage = (): void => {
     const msg = getMessages(language);
     openGiftLabel.textContent = msg.giftBarButton;
@@ -431,7 +565,6 @@ export function createGiftComposer(
     quickShuffleBtn.setAttribute("aria-label", msg.quickShuffleAria);
     quickShuffleBtn.title = msg.quickShuffleAria;
 
-    titleEl.textContent = msg.giftModalTitle;
     closeBtn.setAttribute("aria-label", msg.giftModalCloseAria);
     writeTabBtn.textContent = msg.giftTabWrite;
     previewTabBtn.textContent = msg.giftTabPreview;
@@ -446,50 +579,95 @@ export function createGiftComposer(
     storyBtn.textContent = msg.giftFormatStory;
     postBtn.textContent = msg.giftFormatPost;
 
-    const canNativeShare =
-      typeof navigator !== "undefined" && typeof navigator.share === "function";
-    shareBtn.textContent = canNativeShare
-      ? msg.giftShareButton
-      : msg.giftCopyLinkButton;
-    downloadBtn.textContent = msg.giftDownloadButton;
-    copyLinkBtn.textContent = msg.giftCopyLinkButton;
-    copyLinkBtn.hidden = !canNativeShare;
+    syncModeAndButtons();
   };
 
-  const openModal = (
-    prefillCard?: GiftCardData | null,
-    startOnPreview = false,
-  ): void => {
-    if (prefillCard) {
-      toInput.value = prefillCard.to;
-      msgTextarea.value = prefillCard.msg;
-      fromInput.value = prefillCard.from;
+  const clearCopyFeedback = (): void => {
+    if (copyLabelResetTimer !== null) {
+      window.clearTimeout(copyLabelResetTimer);
+      copyLabelResetTimer = null;
     }
-    activeTab = startOnPreview ? "preview" : "write";
+    copyFeedbackActive = false;
+  };
+
+  const openModal = (options: GiftModalOpenOptions = {}): void => {
+    isReadOnly = Boolean(options.readOnly);
+    if (options.prefillCard !== undefined) {
+      toInput.value = options.prefillCard?.to ?? "";
+      msgTextarea.value = options.prefillCard?.msg ?? "";
+      fromInput.value = options.prefillCard?.from ?? "";
+    }
+    activeTab = isReadOnly || options.startOnPreview ? "preview" : "write";
+    clearCopyFeedback();
+    cachedPreviewBaseByKey = {};
+    if (openPreviewRafId !== null) {
+      window.cancelAnimationFrame(openPreviewRafId);
+      openPreviewRafId = null;
+    }
     captureFrozenPose();
     updateCounter();
     statusLine.textContent = "";
+    statusLine.classList.remove("gift-modal__status--error");
     isOpen = true;
     backdrop.hidden = false;
+    syncLanguage();
     syncTabs();
     syncFormatUi();
-    void renderPreview();
+    if (isPreviewVisible()) {
+      openPreviewRafId = window.requestAnimationFrame(() => {
+        openPreviewRafId = null;
+        void renderPreview();
+      });
+    }
+    if (!isReadOnly) {
+      schedulePreparedShareUrl(150);
+    }
   };
 
   const closeModal = (): void => {
     isOpen = false;
     backdrop.hidden = true;
+    if (openPreviewRafId !== null) {
+      window.cancelAnimationFrame(openPreviewRafId);
+      openPreviewRafId = null;
+    }
+    if (previewDebounceTimer !== null) {
+      window.clearTimeout(previewDebounceTimer);
+      previewDebounceTimer = null;
+    }
+    if (sharePrepareDebounceTimer !== null) {
+      window.clearTimeout(sharePrepareDebounceTimer);
+      sharePrepareDebounceTimer = null;
+    }
+    clearCopyFeedback();
+    cachedPreviewBaseByKey = {};
     frozenRotation = null;
     frozenAsciiByFormat = {};
   };
 
+  const resetCard = (): void => {
+    toInput.value = "";
+    msgTextarea.value = "";
+    fromInput.value = "";
+    preparedShareKey = "";
+    preparedShareUrl = null;
+    prepareSeq += 1;
+    updateCounter();
+  };
+
   // === EVENTS ===
-  openGiftBtn.addEventListener("click", () => openModal());
+  openGiftBtn.addEventListener("click", () => openModal({ readOnly: false }));
   quickShuffleBtn.addEventListener("click", () => {
     context.onQuickShuffle();
     if (isOpen) {
+      cachedPreviewBaseByKey = {};
       captureFrozenPose();
-      void renderPreview();
+      if (isPreviewVisible()) {
+        void renderPreview();
+      }
+      if (!isReadOnly) {
+        schedulePreparedShareUrl(150);
+      }
     }
   });
   closeBtn.addEventListener("click", closeModal);
@@ -533,33 +711,85 @@ export function createGiftComposer(
     void renderPreview();
   });
 
-  toInput.addEventListener("input", () => schedulePreviewRender(180));
-  fromInput.addEventListener("input", () => schedulePreviewRender(180));
+  toInput.addEventListener("input", () => {
+    schedulePreviewRender(140);
+    if (!isReadOnly) {
+      schedulePreparedShareUrl(280);
+    }
+  });
+  fromInput.addEventListener("input", () => {
+    schedulePreviewRender(140);
+    if (!isReadOnly) {
+      schedulePreparedShareUrl(280);
+    }
+  });
   msgTextarea.addEventListener("input", () => {
     updateCounter();
-    schedulePreviewRender(200);
+    schedulePreviewRender(140);
+    if (!isReadOnly) {
+      schedulePreparedShareUrl(280);
+    }
   });
 
-  const buildCurrentShareUrl = (): Promise<string> =>
-    buildShareableGiftUrl(
-      window.location.href,
-      context.getSeed(),
-      context.getSelection(),
-      getCurrentCard(),
-    );
-
   const handleCopyLink = async (): Promise<void> => {
-    const url = await buildCurrentShareUrl();
-    const copied = await copyTextToClipboard(url);
-    if (copied) {
-      setStatus(getMessages(language).giftCopiedFeedback);
+    if (isReadOnly || isCopying) return;
+    isCopying = true;
+    const msg = getMessages(language);
+    try {
+      let copied = false;
+      const cacheKey = getShareCacheKey();
+      if (preparedShareUrl && preparedShareKey === cacheKey) {
+        copied = await copyTextToClipboard(preparedShareUrl);
+      } else if (
+        typeof ClipboardItem !== "undefined" &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.clipboard?.write === "function"
+      ) {
+        try {
+          const item = new ClipboardItem({
+            "text/plain": buildCurrentShareUrl().then((url) => {
+              preparedShareKey = cacheKey;
+              preparedShareUrl = url;
+              return new Blob([url], { type: "text/plain" });
+            }),
+          });
+          await navigator.clipboard.write([item]);
+          copied = true;
+        } catch {
+          const url = await buildCurrentShareUrl();
+          preparedShareKey = cacheKey;
+          preparedShareUrl = url;
+          copied = await copyTextToClipboard(url);
+        }
+      } else {
+        const url = await buildCurrentShareUrl();
+        preparedShareKey = cacheKey;
+        preparedShareUrl = url;
+        copied = await copyTextToClipboard(url);
+      }
+
+      if (copied) {
+        setStatus(msg.giftCopiedFeedback, false);
+        clearCopyFeedback();
+        copyFeedbackActive = true;
+        syncModeAndButtons();
+        copyLabelResetTimer = window.setTimeout(() => {
+          copyFeedbackActive = false;
+          copyLabelResetTimer = null;
+          syncModeAndButtons();
+        }, 1800);
+      } else {
+        setStatus(msg.giftCopyFailedFeedback, true);
+      }
+    } finally {
+      isCopying = false;
     }
   };
 
   const handleDownload = async (): Promise<void> => {
     downloadBtn.disabled = true;
     try {
-      const canvas = await renderPreview();
+      const canvas = await renderExportCanvas();
       const blob = await canvasToPngBlob(canvas);
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -577,6 +807,7 @@ export function createGiftComposer(
   };
 
   const handleShare = async (): Promise<void> => {
+    if (isReadOnly) return;
     const msg = getMessages(language);
     const card = getCurrentCard();
     const url = await buildCurrentShareUrl();
@@ -588,7 +819,7 @@ export function createGiftComposer(
 
     shareBtn.disabled = true;
     try {
-      const canvas = await renderPreview();
+      const canvas = await renderExportCanvas();
       const blob = await canvasToPngBlob(canvas);
       const suffix = format === "story" ? "9x16" : "4x5";
       const file = new File([blob], `ascii-bouquet-${suffix}.png`, {
@@ -599,13 +830,12 @@ export function createGiftComposer(
       const shareWithFile: ShareData = {
         title: msg.giftShareTitle,
         text: `${shareText}\n${url}`,
-        url,
         files: [file],
       };
 
       if (
         typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [file] })
+        navigator.canShare(shareWithFile)
       ) {
         await navigator.share(shareWithFile);
       } else {
@@ -646,10 +876,13 @@ export function createGiftComposer(
     modalElement: backdrop,
     open: openModal,
     close: closeModal,
+    isOpen: () => isOpen,
+    resetCard,
     setLanguage: (next: Language) => {
       language = next;
+      cachedPreviewBaseByKey = {};
       syncLanguage();
-      if (isOpen) {
+      if (isOpen && isPreviewVisible()) {
         void renderPreview();
       }
     },
@@ -657,8 +890,14 @@ export function createGiftComposer(
       bar.hidden = !visible;
     },
     destroy: () => {
+      if (openPreviewRafId !== null) window.cancelAnimationFrame(openPreviewRafId);
       if (previewDebounceTimer !== null) window.clearTimeout(previewDebounceTimer);
+      if (sharePrepareDebounceTimer !== null) {
+        window.clearTimeout(sharePrepareDebounceTimer);
+      }
       if (statusClearTimer !== null) window.clearTimeout(statusClearTimer);
+      cachedPreviewBaseByKey = {};
+      clearCopyFeedback();
       window.removeEventListener("keydown", handleKeydown);
       for (const eventName of ISOLATED_EVENTS) {
         bar.removeEventListener(eventName, stopEvent);

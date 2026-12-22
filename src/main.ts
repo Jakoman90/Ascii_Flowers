@@ -1,6 +1,7 @@
 import {
   DEFAULT_BOUQUET_SELECTION,
   applyBouquetSelectionToRegistry,
+  cloneBouquetSelection,
   createBouquetGeneratorFromSelection,
   hasSelectedFlowers,
   loadPersistedBouquetSelection,
@@ -8,10 +9,15 @@ import {
 } from "./flowers/bouquet/selection.ts";
 import { getFlowerModule } from "./flowers/catalog.ts";
 import { SeededRandom } from "./flowers/core/random.ts";
+import type { FlowerMap, FlowerSpeciesId } from "./flowers/core/types.ts";
 import { ThreeBouquetRenderer } from "./rendering/threeBouquetRenderer.ts";
 import { createBouquetPanel } from "./ui/bouquetPanel.ts";
 import { createGiftComposer, type GiftComposerController } from "./ui/giftModal.ts";
-import { createGiftOverlay, type GiftOverlayController } from "./ui/giftOverlay.ts";
+import {
+  createGiftOverlay,
+  type BouquetRecipeItem,
+  type GiftOverlayController,
+} from "./ui/giftOverlay.ts";
 import {
   clearActiveSharedSession,
   decodeSharedBouquetToken,
@@ -22,6 +28,7 @@ import {
 } from "./ui/giftUrl.ts";
 import {
   createLanguageToggle,
+  getMessages,
   loadPersistedLanguage,
   saveLanguage,
   type Language,
@@ -34,6 +41,41 @@ if (!root) {
   throw new Error("Application root was not found.");
 }
 const appRoot = root;
+
+const RECIPE_SPECIES_ORDER: readonly FlowerSpeciesId[] = [
+  "lily",
+  "peony",
+  "rose",
+  "sunflower",
+  "poppy",
+  "ranunculus",
+  "snapdragon",
+  "tulip",
+  "cornflower",
+  "craspedia",
+  "daisy",
+  "lavender",
+  "eucalyptus",
+  "gypsophila",
+];
+
+function extractBouquetRecipe(flowerMap: FlowerMap): BouquetRecipeItem[] {
+  const counts = new Map<FlowerSpeciesId, number>();
+  const items = flowerMap.bouquet ?? [flowerMap];
+  for (const item of items) {
+    const mod = getFlowerModule(item.type);
+    if (!mod) continue;
+    counts.set(mod.type, (counts.get(mod.type) ?? 0) + 1);
+  }
+  const result: BouquetRecipeItem[] = [];
+  for (const species of RECIPE_SPECIES_ORDER) {
+    const count = counts.get(species) ?? 0;
+    if (count > 0) {
+      result.push({ species, count });
+    }
+  }
+  return result;
+}
 
 function createRandomSeed(): number {
   return new SeededRandom(
@@ -66,6 +108,7 @@ async function main(): Promise<void> {
   let currentSeed: number;
   let currentSelection: BouquetSelection;
   let incomingGiftCard: GiftCardData | null = null;
+  let isSharedView = false;
 
   if (isSingleFlowerPreview) {
     const requestedSeed = Number.parseInt(query.get("seed") ?? "", 10);
@@ -76,6 +119,7 @@ async function main(): Promise<void> {
   } else {
     const urlState = await parseSharedStateFromLocation(window.location);
     if (urlState) {
+      isSharedView = true;
       currentSeed = urlState.seed;
       currentSelection = urlState.selection;
       incomingGiftCard = urlState.card;
@@ -88,6 +132,7 @@ async function main(): Promise<void> {
     } else {
       const sessionShared = loadActiveSharedSession();
       if (sessionShared) {
+        isSharedView = true;
         currentSeed = sessionShared.seed;
         currentSelection = sessionShared.selection;
         incomingGiftCard = sessionShared.card;
@@ -123,8 +168,41 @@ async function main(): Promise<void> {
   let langToggleElement: HTMLElement | null = null;
   let giftComposer: GiftComposerController | null = null;
   let giftOverlay: GiftOverlayController | null = null;
+  let rotateHintElement: HTMLSpanElement | null = null;
+  let rotateHintDismissed = false;
+  let rotateHintShowTimer: number | null = null;
+  let rotateHintHideTimer: number | null = null;
 
-  let revealProgress = incomingGiftCard ? 0 : 1;
+  const dismissRotateHint = (): void => {
+    if (rotateHintShowTimer !== null) {
+      window.clearTimeout(rotateHintShowTimer);
+      rotateHintShowTimer = null;
+    }
+    if (rotateHintHideTimer !== null) {
+      window.clearTimeout(rotateHintHideTimer);
+      rotateHintHideTimer = null;
+    }
+    rotateHintDismissed = true;
+    rotateHintElement?.classList.remove("rotate-hint--visible");
+  };
+
+  const scheduleRotateHint = (delayMs: number): void => {
+    if (rotateHintDismissed || !rotateHintElement) return;
+    if (rotateHintShowTimer !== null) {
+      window.clearTimeout(rotateHintShowTimer);
+    }
+    rotateHintShowTimer = window.setTimeout(() => {
+      rotateHintShowTimer = null;
+      if (rotateHintDismissed || !rotateHintElement) return;
+      rotateHintElement.classList.add("rotate-hint--visible");
+      rotateHintHideTimer = window.setTimeout(() => {
+        rotateHintHideTimer = null;
+        dismissRotateHint();
+      }, 4200);
+    }, delayMs);
+  };
+
+  let revealProgress = isSharedView ? 0 : 1;
   let revealStartTime: number | null = null;
   const REVEAL_DURATION_MS = 1450;
 
@@ -136,6 +214,7 @@ async function main(): Promise<void> {
       selection: BouquetSelection,
       seed: number,
     ): void => {
+      if (isSharedView) return;
       currentSelection = selection;
       currentSeed = seed;
       clearActiveSharedSession();
@@ -171,21 +250,53 @@ async function main(): Promise<void> {
         getSeed: () => currentSeed,
         getSelection: () => currentSelection,
         onQuickShuffle: () => {
+          if (isSharedView) return;
           if (!hasSelectedFlowers(currentSelection)) return;
           const nextSeed = createRandomSeed();
           panel.setSeed(nextSeed);
           regenerateBouquet(currentSelection, nextSeed);
         },
-        initialCard: incomingGiftCard,
+        initialCard: null,
       },
       currentLanguage,
     );
     appRoot.appendChild(giftComposer.barElement);
     appRoot.appendChild(giftComposer.modalElement);
 
-    if (incomingGiftCard) {
+    const enterDefaultCreatorMode = (): void => {
+      isSharedView = false;
+      incomingGiftCard = null;
+      clearActiveSharedSession();
+      cleanAddressBar();
+      if (giftOverlay) {
+        giftOverlay.destroy();
+        giftOverlay = null;
+      }
+      revealProgress = 1;
+      revealStartTime = null;
+      currentSelection = cloneBouquetSelection(DEFAULT_BOUQUET_SELECTION);
+      currentSeed = createRandomSeed();
+      const generator = applyBouquetSelectionToRegistry(currentSelection);
+      threeRenderer.setFlowerMap(generator.createMap(currentSeed));
+      threeRenderer.resetView(false);
+      panel.setSelection(currentSelection);
+      panel.setSeed(currentSeed);
+      panel.setVisible(true);
+      giftComposer?.close();
+      giftComposer?.resetCard();
+      giftComposer?.setBarVisible(true);
+    };
+
+    if (isSharedView) {
+      panel.setVisible(false);
       giftComposer.setBarVisible(false);
-      giftOverlay = createGiftOverlay(incomingGiftCard, currentLanguage, {
+      const activeSharedCard: GiftCardData = incomingGiftCard ?? {
+        to: "",
+        from: "",
+        msg: "",
+      };
+      const recipe = extractBouquetRecipe(initialFlower);
+      giftOverlay = createGiftOverlay(activeSharedCard, recipe, currentLanguage, {
         onOpen: () => {
           const reducedMotion = window.matchMedia(
             "(prefers-reduced-motion: reduce)",
@@ -197,15 +308,19 @@ async function main(): Promise<void> {
             revealProgress = 0;
             revealStartTime = performance.now();
           }
+          scheduleRotateHint(750);
         },
         onSavePostcard: () => {
-          giftComposer?.open(incomingGiftCard, true);
+          giftComposer?.open({
+            prefillCard: activeSharedCard,
+            startOnPreview: true,
+            readOnly: true,
+          });
         },
-        onDismiss: () => {
-          clearActiveSharedSession();
-          giftComposer?.setBarVisible(true);
-        },
+        onCreateOwn: enterDefaultCreatorMode,
       });
+      appRoot.appendChild(giftOverlay.sharedBarElement);
+      appRoot.appendChild(giftOverlay.recipePopoverElement);
       appRoot.appendChild(giftOverlay.noteElement);
       appRoot.appendChild(giftOverlay.envelopeElement);
     }
@@ -217,17 +332,52 @@ async function main(): Promise<void> {
       panel.setLanguage(nextLang);
       giftComposer?.setLanguage(nextLang);
       giftOverlay?.setLanguage(nextLang);
+      if (rotateHintElement) {
+        rotateHintElement.textContent = getMessages(nextLang).rotateHint;
+      }
     });
     langToggleElement = langToggle.element;
     appRoot.appendChild(langToggle.element);
+
+    rotateHintElement = document.createElement("span");
+    rotateHintElement.className = "rotate-hint";
+    rotateHintElement.setAttribute("aria-hidden", "true");
+    rotateHintElement.textContent = getMessages(currentLanguage).rotateHint;
+    appRoot.appendChild(rotateHintElement);
+
+    appRoot.addEventListener("pointerdown", (event) => {
+      if (rotateHintDismissed) return;
+      if (
+        event.target instanceof Node &&
+        ((panelElement && panelElement.contains(event.target)) ||
+          (langToggleElement && langToggleElement.contains(event.target)) ||
+          (giftComposer &&
+            (giftComposer.barElement.contains(event.target) ||
+              giftComposer.modalElement.contains(event.target))) ||
+          (giftOverlay &&
+            (giftOverlay.envelopeElement.contains(event.target) ||
+              giftOverlay.noteElement.contains(event.target) ||
+              giftOverlay.sharedBarElement.contains(event.target) ||
+              giftOverlay.recipePopoverElement.contains(event.target))))
+      ) {
+        return;
+      }
+      dismissRotateHint();
+    });
+
+    if (!isSharedView) {
+      scheduleRotateHint(500);
+    }
 
     const creditElement = document.createElement("span");
     creditElement.className = "site-credit";
     creditElement.textContent = "Made by Jakoman90";
     appRoot.appendChild(creditElement);
 
-    // Ensure registry reflects the initial loaded bouquet state without polluting the URL
-    applyBouquetSelectionToRegistry(currentSelection);
+    // Ensure registry reflects the initial loaded bouquet state without overwriting recipient preferences
+    if (!isSharedView) {
+      applyBouquetSelectionToRegistry(currentSelection);
+    }
 
     // Support pasting another compact #token link into an already-open tab
     window.addEventListener("hashchange", () => {
@@ -357,7 +507,9 @@ async function main(): Promise<void> {
             giftComposer.modalElement.contains(event.target))) ||
         (giftOverlay &&
           (giftOverlay.envelopeElement.contains(event.target) ||
-            giftOverlay.noteElement.contains(event.target))))
+            giftOverlay.noteElement.contains(event.target) ||
+            giftOverlay.sharedBarElement.contains(event.target) ||
+            giftOverlay.recipePopoverElement.contains(event.target))))
     ) {
       return;
     }
@@ -387,7 +539,8 @@ async function main(): Promise<void> {
     const occludedByEnvelope = Boolean(
       giftOverlay && giftOverlay.isEnvelopeClosed(),
     );
-    if (!occludedByEnvelope) {
+    const pausedByGiftModal = Boolean(giftComposer && giftComposer.isOpen());
+    if (!occludedByEnvelope && !pausedByGiftModal) {
       threeRenderer.renderLiveAscii(delta, revealProgress, 0.24);
     }
 

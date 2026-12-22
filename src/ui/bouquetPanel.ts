@@ -34,6 +34,7 @@ export interface BouquetPanelController {
   setSeed: (seed: number) => void;
   setSelection: (selection: BouquetSelection) => void;
   setLanguage: (language: Language) => void;
+  setVisible: (visible: boolean) => void;
   destroy: () => void;
 }
 
@@ -561,6 +562,12 @@ export function createBouquetPanel(
       language = next;
       syncLanguage();
       syncValidationAndRows();
+    },
+    setVisible: (visible: boolean) => {
+      panel.hidden = !visible;
+      if (!visible) {
+        setCollapsed(true);
+      }
     },
     destroy: () => {
       for (const eventName of ISOLATED_EVENTS) {
